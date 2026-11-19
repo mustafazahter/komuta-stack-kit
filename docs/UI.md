@@ -89,7 +89,7 @@ from stack_kit.ui import (
 
 | Ad | İmza / anlam |
 |---|---|
-| `mount_ui` | `mount_ui(app, stack=None, *, title=None, static_dir=None, api_router=None, config=None, index="index.html", no_access_page=None, setup_hint=None) -> UIRuntime`. `create_app`'ten sonra **bir kez** çağrılır (ikinci çağrı `RuntimeError`). `api_router`: bir veya birden çok `APIRouter`; `/ui/api` altına kimlik + CSRF korumasıyla eklenir. `no_access_page` ve `setup_hint`: aşağıda "Erişim yok sayfası". |
+| `mount_ui` | `mount_ui(app, stack=None, *, title=None, static_dir=None, api_router=None, config=None, index="index.html", no_access_page=None, setup_hint=None, root_redirect=True) -> UIRuntime`. `create_app`'ten sonra **bir kez** çağrılır (ikinci çağrı `RuntimeError`). `api_router`: bir veya birden çok `APIRouter`; `/ui/api` altına kimlik + CSRF korumasıyla eklenir. `no_access_page` ve `setup_hint`: aşağıda "Erişim yok sayfası". |
 | `safe_next(value)` | Giriş sonrası yönlendirme hedefini `/ui/` yollarıyla sınırlar (açık yönlendirme yok). |
 | `UIAuthError` | `status`, `code`, `message` taşıyan kimlik hatası (özel erişim sayfası bunu alır). |
 | `UIConfig` | Alanlar: `auth`, `allow_insecure`, `identity_keys_url`, `allowed_hosts`, `allowed_emails`, `password`, `session_secret`, `session_ttl`, `cookie_secure`, `login_fail_limit` (5), `login_fail_window` (300), `key_cache_ttl` (300), `leeway` (60), `keys_transport` (testler). `UIConfig.from_env()`. |
@@ -114,6 +114,8 @@ mount_ui(app, stack, no_access_page=lambda request, error: f"<p>{error.code}</p>
 ```
 
 Şablondaki `{{title}}`, `{{message}}`, `{{code}}`, `{{hint}}` HTML-kaçışlı yerleştirilir. Kendi sayfanız da CSP altındadır: satır içi stil/script yerine `/ui/_kit/komuta-ui.css` bağlayın.
+
+Kök adres: `root_redirect=True` (varsayılan) iken `GET`/`HEAD /` kimlik istemeden `303 → /ui/` döner (kimlik kontrolünü `/ui/` yapar); uygulamada `mount_ui`'den önce tanımlı bir `/` rotası varsa o kazanır, `root_redirect=False` yönlendirmeyi kapatır; `/health`, `/bridge/*`, `/mcp`, `/hook/*` etkilenmez.
 
 Yerleşik uçlar: `GET /ui/api/me` → `{user, title, auth, stack}`, `GET /ui/api/status` → stack adı/sürüm/çalışma süresi, araçlar, hook'lar, komutlar, eklenti hataları, son 20 olay, webhook sayaçları.
 

@@ -160,3 +160,52 @@ def test_docs_verification_snippet():
     with TestClient(app) as c:
         assert c.get("/ui/api/bots").json() == {"ok": True, "items": ["a"]}
         assert c.get("/ui/api/me").status_code == 200
+
+
+# root redirect ----------------------------------------------------------------------------------
+
+
+def test_root_redirects_to_ui_without_auth():
+    app = app_with(config=UIConfig(auth="komuta"))
+    with TestClient(app) as c:
+        for method in ("get", "head"):
+            r = getattr(c, method)("/", follow_redirects=False)
+            assert r.status_code == 303 and r.headers["location"] == "/ui/"
+        assert c.get("/").status_code == 403  # followed: /ui/ does its own identity check
+        assert c.get("/health").json()["ok"] is True
+        assert c.get("/bridge/manifest").status_code == 401
+        assert c.post("/mcp", json={}).status_code == 401
+        assert c.post("/hook/x", content=b"{}").status_code == 401
+        assert c.get("/nope").status_code == 404
+
+
+def test_existing_root_route_wins_and_redirect_can_be_disabled():
+    from fastapi import APIRouter
+
+    stack = Stack("own")
+    app = create_app(stack, config=BridgeConfig(token=TOKEN), load_plugins=False)
+
+    @app.get("/")
+    async def home():
+        return {"home": True}
+
+    mount_ui(app, stack, config=UIConfig(auth="komuta"))
+    with TestClient(app) as c:
+        assert c.get("/").json() == {"home": True}
+
+    stack2 = Stack("inc")
+    app2 = create_app(stack2, config=BridgeConfig(token=TOKEN), load_plugins=False)
+    router = APIRouter()
+
+    @router.get("/")
+    async def home2():
+        return {"router": True}
+
+    app2.include_router(router)
+    mount_ui(app2, stack2, config=UIConfig(auth="komuta"))
+    with TestClient(app2) as c:
+        assert c.get("/").json() == {"router": True}
+
+    app3 = app_with(config=UIConfig(auth="komuta"), root_redirect=False)
+    with TestClient(app3) as c:
+        assert c.get("/", follow_redirects=False).status_code == 404
