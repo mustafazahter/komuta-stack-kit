@@ -37,10 +37,26 @@ Bir stack servisi internete açık olabilir (Komuta `network.public: true`) ve p
 - **Tekrar saldırısı:** düz `X-Signature` (v1) ve gövde sırrı (`body_secret_field`) zaman damgası taşımaz; yakalanan bir istek yeniden gönderilebilir. Gönderen destekliyorsa `X-Timestamp` biçimini kullanın, mümkünse `HOOK_REQUIRE_TIMESTAMP=true` yapın ve hook işleyicilerini idempotent yazın (olay kimliğiyle tekrarları ayıklayın, para hareketinde `idempotency_key`).
 - Ters vekil arkasında tüm istemciler aynı IP görünebilir; bu durumda hız sınırı herkesi birlikte etkiler (`AUTH_FAIL_LIMIT` ile ayarlayın) ve uvicorn'a `--proxy-headers`/`forwarded_allow_ips` ayarı gerekebilir.
 
+## Yönetim arayüzü (`/ui`)
+
+Ayrıntı: [UI.md](UI.md). Özet:
+
+- **Varsayılan güvenli:** `UI_AUTH=komuta`; geçerli bir Komuta kimliği yoksa arayüz 403 döner. Yanlış yapılandırma (bilinmeyen mod, eksik `UI_PASSWORD`, `cryptography` yok, `off` ama `UI_ALLOW_INSECURE` yok) arayüzü kapatır.
+- **Komuta kimliği:** yalnız `x-komuta-identity` JWT'sine güvenilir: ES256 (başka alg reddedilir), yayımlanan JWKS'teki `kid`, `iss=komuta-access`, `aud` = servisin host'u, `exp`/`nbf`/`sid`/`sub`, ömür ≤ 15 dk. `x-komuta-user-id`/`-email` başlıkları **yok sayılır**. Komuta'nın edge'i dışından doğrudan servise ulaşılabiliyorsa bile imzasız/başka servise ait kimlik geçmez.
+- **`aud` için host:** `UI_ALLOWED_HOSTS` verilmezse `X-Forwarded-Host`/`Host` kullanılır. Bu başlıklar istemci tarafından değiştirilebildiğinden, başka bir Komuta servisi için üretilmiş bir kimliğin bu servise taşınması riskine karşı **`UI_ALLOWED_HOSTS`'u servisinizin public host'u ile verin**.
+- **Komuta yol kuralları (önerilen):** giriş koruması açık, kimlik iletme açık; şu yollar girişten **muaf** (makine yolları, kendi korumaları sürer): `/health` (açık), `/bridge/` (Bearer token), `/mcp` (Bearer token), `/hook/` (HMAC/token). `/ui` ve `/ui/api` girişli kalır.
+- **Parola modu:** imzalı HttpOnly + SameSite=Strict çerez (HTTPS'te Secure), sabit zamanlı karşılaştırma, IP başına 5 dk'da 5 deneme, parola değişince tüm oturumlar düşer, çıkış oturumu iptal eder.
+- **CSRF:** `/ui/api` üzerindeki POST/PUT/PATCH/DELETE çift gönderim (`X-CSRF-Token` = `skui_csrf` çerezi) ve aynı-host `Origin`/`Referer` ister (komuta modunda da: tarayıcı Komuta oturum çerezini kendiliğinden gönderdiği için).
+- **Başlıklar:** sıkı CSP (satır içi script/style yok, `frame-ancestors 'none'`), `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy: same-origin`; `/ui/api` yanıtları `no-store`.
+- **Gizli değerler:** arayüzden girilen sırlar `DATA_DIR/ui-secrets.json` (izin 600, atomik yazım) içinde durur, hiçbir API değerini döndürmez (yalnız `…son4`), log'da maskelenir. Disk şifrelenmez: `DATA_DIR`'i yalnız servis kullanıcısı okuyabilmeli; yedeklerde bu dosyayı sır gibi koruyun.
+- **Ayarlar:** şema doğrulamalı; her değişiklik denetim kaydına (kim, ne zaman, eski, yeni) yazılır.
+- **Statik dosyalar:** yalnız `static_dir` içinden; `.` ile başlayan dosyalar ve dizin dışına çıkış reddedilir.
+
 ## Bilinen sınırlar
 
 - Tek token, rol/kapsam ayrımı yok.
 - Onay kimlikleri, idempotency kayıtları, olay tamponu ve hız sınırı sayaçları bellektedir; çoklu replika arasında paylaşılmaz (her replika kendi onayını ister). Onay akışı kullanan stack'leri tek replika çalıştırın.
+- Parola modunda oturum iptali ve hatalı giriş sayaçları bellektedir (yeniden başlatmada sıfırlanır; çerez süresi `UI_SESSION_TTL` ile sınırlıdır).
 - `/mcp` `Origin` başlığını kontrol etmez; DNS rebinding'e karşı koruma Bearer token zorunluluğudur.
 - Log maskelemesi yalnız standart `logging` üzerinden geçen kayıtları kapsar; `print()` kapsanmaz.
 

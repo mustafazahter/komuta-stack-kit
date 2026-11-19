@@ -9,8 +9,9 @@ Komuta stack'lerinin ortak köprü kütüphanesi (`stack_kit`, protokol v1). Sta
   - `app.py` `create_app`/`run`/`BridgeConfig` (HTTP uçları, kimlik, hız ve gövde sınırı)
   - `mcp.py` `/mcp` JSON-RPC · `events.py` olay tamponu, giden webhook, imzalar · `bridges.py` `Bridges` istemcisi
   - `telegram.py` uzun polling bot · `settings.py` env/.env · `redact.py` sır maskeleme · `cli.py` CLI
+  - `ui/` yönetim arayüzü (`mount_ui`, Komuta JWT, parola oturumu, CSRF, sır/ayar depoları) · `ui_assets/` ortak tasarım dili (CSS/JS/ikon/örnek sayfa)
 - `tests/` pytest (dış HTTP her zaman `httpx.MockTransport`/`ASGITransport`)
-- `docs/` API, PROTOCOL, SECURITY, RECIPES · `examples/` çalışır örnekler
+- `docs/` API, PROTOCOL, SECURITY, RECIPES, UI · `examples/` çalışır örnekler
 - `.claude/skills/` bu repo becerileri · `skills-shared/` stack repolarına kopyalanan beceri şablonları
 - `scripts/check.sh` test · `scripts/sync-kit.sh` vendor
 
@@ -34,4 +35,5 @@ Komuta stack'lerinin ortak köprü kütüphanesi (`stack_kit`, protokol v1). Sta
 - `confirm=True` akışını gevşetme; MCP'ye tek adımlı onay ekleme; `confirm_id`'yi çok kullanımlık yapma.
 - Yeni çalışma zamanı bağımlılığı ekleme (stack repoları kiti olduğu gibi kopyalıyor).
 - Protokol v1'de alan kaldırma veya anlam değiştirme.
+- Arayüzde satır içi script/style, dış CDN/yazı tipi, altın/kahve/turuncu/bej/mor renk; sırları API'den geri döndürmek; `UI_AUTH` varsayılanını gevşetmek.
 - Bu repoda git commit/push (kullanıcı kontrol edecek).

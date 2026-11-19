@@ -22,7 +22,7 @@ fi
 
 rm -rf "$TARGET/stack_kit"
 mkdir -p "$TARGET/stack_kit"
-(cd "$KIT_DIR/stack_kit" && find . -name '*.py' -not -path '*/__pycache__/*' -print0 \
+(cd "$KIT_DIR/stack_kit" && find . -type f -not -path '*/__pycache__/*' -not -name '*.pyc' -print0 \
   | while IFS= read -r -d '' f; do mkdir -p "$TARGET/stack_kit/$(dirname "$f")"; cp "$f" "$TARGET/stack_kit/$f"; done)
 VERSION="$(sed -n 's/^__version__ = "\(.*\)"/\1/p' "$KIT_DIR/stack_kit/__init__.py")"
 printf 'Vendored copy of stack_kit %s (komuta-stack-kit). Do not edit here; change the kit and re-run scripts/sync-kit.sh.\n' \

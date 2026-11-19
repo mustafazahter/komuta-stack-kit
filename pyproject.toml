@@ -17,13 +17,17 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8"]
+ui = ["cryptography>=42"]
+dev = ["pytest>=8", "cryptography>=42"]
 
 [project.scripts]
 stack-kit = "stack_kit.cli:main"
 
 [tool.setuptools]
-packages = ["stack_kit"]
+packages = ["stack_kit", "stack_kit.ui"]
+
+[tool.setuptools.package-data]
+stack_kit = ["ui_assets/*", "ui_assets/example/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

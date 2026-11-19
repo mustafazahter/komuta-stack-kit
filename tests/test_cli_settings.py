@@ -106,16 +106,19 @@ def test_doctor_never_leaks_secrets(tmp_path):
         "BRIDGE_AI_TOKEN": "SPLIT-bridge-token-abc",
         "WEBHOOKS_OUT_URL": "https://hooks.example/in?token=SPLITQUERY-secret",
         "WEBHOOKS_OUT_SECRET": "SPLIT-webhook-secret-xyz",
+        "UI_AUTH": "password",
+        "UI_PASSWORD": "UIPASS-secret-value-123",
     }
     r = run_cli("doctor", env=secrets, cwd=tmp_path)
     out = r.stdout + r.stderr
     assert r.returncode == 1  # broken plugin is a problem
     assert "BRIDGE_TOKEN: set, 36 chars" in out
+    assert "UI_AUTH=password, UI_PASSWORD: set, 23 chars" in out
     assert "plugin broken.py" in out and "ok" in out
     assert "2 target(s)" in out and "https://n8n.example/…" in out and "https://hooks.example/…" in out
     assert "mt5 = http://mt5:8080, token set" in out and "ai = http://ai-bot:8080, token set" in out
     for value in ["BRIDGE-secret", leaky, "TELEGRAM-secret", "WEBHOOK-secret", "QUERY-secret", "pw-in-url",
-                  "BRIDGES-secret", "abc?key", "SPLIT-bridge", "SPLITQUERY", "SPLIT-webhook"]:
+                  "BRIDGES-secret", "abc?key", "SPLIT-bridge", "SPLITQUERY", "SPLIT-webhook", "UIPASS-secret"]:
         assert value not in out, value
 
 

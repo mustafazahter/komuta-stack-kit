@@ -397,6 +397,10 @@ python -m stack_kit new-plugin AD [--plugins-dir D]
 | `TELEGRAM_BOT_TOKEN`, `ALLOWED_CHAT_IDS` | — | Telegram |
 | `LOG_LEVEL` | `INFO` | `run()` |
 
+## 13b. Yönetim arayüzü
+
+`stack_kit.ui` (`mount_ui`, `UIConfig`, `current_user`, `require_csrf`, `settings_router`, `secrets_router`, `SecretStore`, `SettingsStore`, `Setting`, `verify_identity` …) ayrı belgede: [UI.md](UI.md). Ortam değişkenleri: `UI_AUTH`, `UI_ALLOW_INSECURE`, `UI_IDENTITY_KEYS_URL`, `UI_ALLOWED_HOSTS`, `UI_ALLOWED_EMAILS`, `UI_PASSWORD`, `UI_SESSION_SECRET`, `UI_SESSION_TTL`, `UI_COOKIE_SECURE`, `DATA_DIR`. İsteğe bağlı bağımlılık: `cryptography` (`pip install "komuta-stack-kit[ui]"`).
+
 ## 14. Tasarım kararları
 
 Sözleşmenin (tasarım belgesi §7) açık bıraktığı yerlerde en güvenli ve en basit yorum seçildi:
@@ -419,3 +423,4 @@ Sözleşmenin (tasarım belgesi §7) açık bıraktığı yerlerde en güvenli v
 16. **Telegram onayı kullanıcıya bağlıdır** ve `edited_message` komut çalıştırmaz.
 17. **Hook `X-Timestamp`** isteğe bağlıdır; v1 biçimi geçerli kalır. Zaman damgalı imza başlık silinerek v1 imzasına dönüştürülemez (imzalanan metin farklıdır), bu yüzden geri dönüş güvenlidir.
 18. **Sonsuz/NaN sayılar** araç argümanlarında reddedilir (JSON yanıtlarını bozar ve onay özetinde belirsizlik yaratır).
+19. **Yönetim arayüzü güvenli varsayılanla kapalıdır** (kimlik yoksa 403); `aud` için `UI_ALLOWED_HOSTS` önerilir, verilmezse istek host'u kullanılır. Komuta modu için `cryptography` isteğe bağlı extra'dır; çekirdek bağımlılıklar değişmedi.
