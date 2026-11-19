@@ -27,7 +27,6 @@ Write a Python function, add `@tool`: it becomes an HTTP bridge endpoint, an MCP
 - [Confirmation flow](#confirmation-flow)
 - [Webhooks, events and bridges](#webhooks-events-and-bridges)
 - [Telegram](#telegram)
-- [Admin UI](#admin-ui)
 - [CLI](#cli)
 - [Vendoring into a stack repo](#vendoring-into-a-stack-repo)
 - [FAQ](#faq)
@@ -46,7 +45,7 @@ Write a Python function, add `@tool`: it becomes an HTTP bridge endpoint, an MCP
 | 💬 Telegram | Long polling over httpx, allow-list, `@command`, automatic `/help` and `/id`, inline confirm buttons. |
 | 🩺 CLI | `python -m stack_kit tools | call | doctor | new-plugin`; `doctor` never prints secrets. |
 
-Dependencies: **fastapi, uvicorn, httpx, pydantic>=2** only (plus optional `cryptography` via `[ui]` for the admin UI's Komuta mode).
+Dependencies: **fastapi, uvicorn, httpx, pydantic>=2** only. An admin panel is optional: the separate **komuta-stack-ui** package (`stack_ui`).
 
 ## Architecture
 
@@ -162,29 +161,14 @@ get_stack().on_shutdown(bot.aclose)
 
 With an empty `ALLOWED_CHAT_IDS` only `/id` and `/start` answer. The token never reaches the logs.
 
-## Admin UI
+## Bridge gate
 
-Each stack can expose a small admin panel (`/ui`) protected by Komuta sign-in: status, settings, write-only secrets and your own pages. No build step, no external requests; the shared design language (`komuta-ui.css`, `komuta-ui.js`) ships with the kit.
-
-```python
-from stack_kit.ui import Setting, mount_ui, secret_store, secrets_router, settings_router, settings_store
-
-settings = settings_store([Setting("MAX_LOT", "float", default=0.1, min=0.01, max=5)])
-app = create_app(stack)
-mount_ui(app, stack, title="My stack", static_dir="ui",
-         api_router=[settings_router(settings), secrets_router(secret_store(), ["LLM_API_KEY"])])
-```
-
-- `UI_AUTH=komuta` (default): verifies the `x-komuta-identity` ES256 JWT (kid from the published key set, `iss=komuta-access`, `aud` = your host, `exp`/`nbf`/`sid`); needs `pip install "komuta-stack-kit[ui]"`; set `UI_ALLOWED_HOSTS`.
-- `UI_AUTH=password`: self-hosting; `UI_PASSWORD`, signed HttpOnly SameSite=Strict cookie, brute-force limit, CSRF.
-- `UI_AUTH=off`: local only, requires `UI_ALLOW_INSECURE=1`.
-
-Without a valid identity the UI is closed (403). On Komuta, exempt `/health`, `/bridge/`, `/mcp`, `/hook/` from sign-in; they keep their own token/HMAC protection. Details: [docs/UI.md](docs/UI.md).
+`/bridge/*`, `/mcp` and `/hook/*` can be switched off one by one (closed = 404). All open by default.
 
 ```bash
-uv pip install -e ".[ui]"
-UI_AUTH=password UI_PASSWORD=change-me-please BRIDGE_TOKEN=dev-token-change-me-0123456789 \
-DATA_DIR=/tmp/ui-demo-data .venv/bin/python examples/ui_stack.py      # http://127.0.0.1:8080/ui/
+python -m stack_kit gate status
+python -m stack_kit gate disable mcp
+python -m stack_kit gate rotate          # new bridge token: printed once, only its hash is stored
 ```
 
 ## CLI

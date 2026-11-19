@@ -17,7 +17,7 @@ Instructions for coding agents (Codex, Claude Code, Cursor, ...). Turkish detail
 | `stack_kit/bridges.py` | `Bridges`, `BRIDGES` + `BRIDGE_<NAME>_URL/_TOKEN` parsing |
 | `stack_kit/telegram.py` | `TelegramBot`, `@command`, inline confirmations |
 | `stack_kit/settings.py`, `redact.py` | env helpers, `.env` loader, secret redaction |
-| `stack_kit/ui/`, `stack_kit/ui_assets/` | admin UI: `mount_ui`, Komuta identity JWT, password sessions, CSRF, secret/settings stores, shared CSS/JS (docs/UI.md) |
+| `stack_kit/gate.py` | `BridgeGate`: switch /bridge, /mcp, /hook on/off (closed = 404), panel/CLI token |
 | `stack_kit/cli.py` | `python -m stack_kit tools|call|doctor|new-plugin` |
 | `tests/` | pytest suite |
 | `docs/` | API, PROTOCOL, SECURITY, RECIPES |
@@ -46,5 +46,5 @@ scripts/sync-kit.sh ../mt5-trader --skills                              # vendor
 - Show a token or secret in logs, error messages, the manifest or `doctor` output.
 - Weaken `confirm=True`: no single-step confirmation on MCP, no reusable `confirm_id`.
 - Remove fields from, or change the meaning of, protocol v1.
-- Weaken the admin UI defaults (UI closed without identity), return stored secrets from an API, or add inline scripts/styles or external CDNs to UI pages.
+- Add a panel, HTML/CSS/JS, passwords or `cryptography` to the kit; the admin UI is the separate `komuta-stack-ui` package (`stack_ui` depends on `stack_kit`, never the reverse).
 - Run `git commit`/`git push` here; the owner reviews first.

@@ -13,7 +13,7 @@ Bu belge stack repolarının bağımlı olduğu **genel API**'yi anlatır. Burad
 5. [HTTP uygulaması: `create_app`, `run`, `BridgeConfig`](#5-http-uygulaması)
 6. [Gelen webhook: `@hook`, `HookRequest`](#6-gelen-webhook)
 7. [Olaylar ve giden webhook: `emit`, imza yardımcıları](#7-olaylar-ve-giden-webhook)
-8. [Köprü istemcisi: `Bridges`](#8-köprü-istemcisi-bridges)
+8. [Köprü istemcisi: `Bridges`](#8-köprü-istemcisi-bridges) · [Köprü kapısı](#8b-köprü-kapısı-bridgegate)
 9. [Telegram: `stack_kit.telegram`](#9-telegram)
 10. [Ayarlar ve sırlar](#10-ayarlar-ve-sırlar)
 11. [Hatalar ve hata kodları](#11-hatalar-ve-hata-kodları)
@@ -283,6 +283,42 @@ BRIDGE_<AD>_URL=local                      (yerel kayıt; token gerekmez)
 - Token'lar `repr()`, hata mesajı ve log'da görünmez.
 - Not: sözleşme metnindeki `call(..., confirm=...)` biçimi, açık olsun diye `confirm_id=` / `confirmed=` olarak uygulandı.
 
+## 8b. Köprü kapısı: `BridgeGate`
+
+```python
+from stack_kit import BridgeGate, create_app
+
+app = create_app(stack, gates=BridgeGate(default={"bridge": True, "mcp": False, "hook": True}))
+gate = app.state.gate
+```
+
+`BridgeGate(default=None, *, path=None, use_env=True)` — `/bridge/*`, `/mcp`, `/hook/*` yüzeylerini ayrı ayrı açar/kapatır. Kapalı yüzey **404** döner (bilinmeyen rota ile aynı gövde; kimlik denetiminden önce).
+
+| Öğe | Anlam |
+|---|---|
+| `default` | `{"bridge", "mcp", "hook"}` → bool; eksik anahtar `True`. `create_app(gates=None)` → `BridgeGate()`: hepsi açık (geriye uyumlu). |
+| Başlangıç değeri | env (`BRIDGE_ENABLED`, `MCP_ENABLED`, `HOOKS_ENABLED`) → kalıcı durum (`DATA_DIR/bridge-gate.json`, izin 600) → `default`. `status()["sources"]`: `env` / `saved` / `default`. |
+| `enabled(surface)`, `any_enabled()`, `set(surface, enabled, *, actor)` | durum oku / değiştir (kalıcı, denetim kaydı) |
+| `rotate_token(*, actor) -> str` | 48 karakterlik yeni köprü token'ı; **yalnız dönüş değerinde bir kez** görünür, dosyada `sha256(tuz:token)` saklanır. Eski kapı token'ı geçersiz olur. Env `BRIDGE_TOKEN` ayrıca geçerli kalır. |
+| `revoke_token`, `verify_token(token)` (sabit zamanlı), `has_panel_token` | |
+| `rotate_hook_secret(*, actor) -> str`, `revoke_hook_secret`, `hook_secret` | gelen webhook HMAC anahtarı (env `HOOK_SECRET` ile birlikte geçerli). HMAC anahtarın kendisini gerektirdiğinden dosyada saklanır (600), hiçbir çıktıda geri verilmez. |
+| `status()`, `audit(limit)` | sır içermez |
+
+Davranış: hiçbir yüzey açık değilse ve env token yoksa rastgele `BRIDGE_TOKEN` **üretilmez**; bir kapı token'ı oluşunca süreç başına üretilmiş (log'a yazılmış) token geçersiz olur. Başka bir süreçte (CLI) yapılan değişiklik dosya değişim zamanından algılanır ve **yeniden başlatmadan** uygulanır.
+
+CLI (doğrulandı):
+
+```bash
+python -m stack_kit gate status
+python -m stack_kit gate disable mcp            # bridge | mcp | hook | all
+python -m stack_kit gate enable all
+python -m stack_kit gate rotate                 # yeni köprü token'ı (bir kez yazdırılır)
+python -m stack_kit gate rotate hook-secret
+python -m stack_kit gate revoke token           # token | hook-secret
+```
+
+Panelden yönetim isteğe bağlı paket **komuta-stack-ui** ile (`/ui/api/bridge`).
+
 ## 9. Telegram
 
 ```python
@@ -384,6 +420,8 @@ python -m stack_kit new-plugin AD [--plugins-dir D]
 | `BRIDGE_<AD>_URL` + `BRIDGE_<AD>_TOKEN` | — | `Bridges.from_env` (parçalı biçim, `BRIDGES` ile birleşir, parçalı kazanır) |
 | `WEBHOOKS_OUT_URL[_N]` + `WEBHOOKS_OUT_SECRET[_N]` | — | emit (N = 2..9; `WEBHOOKS_OUT`'a eklenir) |
 | `PLUGINS_DIR` | `plugins` | plugin yükleyici, CLI |
+| `BRIDGE_ENABLED`, `MCP_ENABLED`, `HOOKS_ENABLED` | — (açık) | köprü kapısı başlangıç değeri |
+| `DATA_DIR` | `data` | `bridge-gate.json` |
 | `HTTP_HOST` / `HTTP_PORT` | `0.0.0.0` / `8080` | `run()` |
 | `STACK_NAME` / `STACK_VERSION` | `stack` / `0.0.0` | `Stack()` |
 | `STACK_MODULES` | — | CLI |
@@ -396,10 +434,6 @@ python -m stack_kit new-plugin AD [--plugins-dir D]
 | `WEBHOOKS_QUEUE_SIZE`, `WEBHOOKS_MAX_ATTEMPTS`, `WEBHOOKS_BACKOFF` | 1000, 5, 1.0 | giden webhook |
 | `TELEGRAM_BOT_TOKEN`, `ALLOWED_CHAT_IDS` | — | Telegram |
 | `LOG_LEVEL` | `INFO` | `run()` |
-
-## 13b. Yönetim arayüzü
-
-`stack_kit.ui` (`mount_ui`, `UIConfig`, `current_user`, `require_csrf`, `settings_router`, `secrets_router`, `SecretStore`, `SettingsStore`, `Setting`, `verify_identity` …) ayrı belgede: [UI.md](UI.md). Ortam değişkenleri: `UI_AUTH`, `UI_ALLOW_INSECURE`, `UI_IDENTITY_KEYS_URL`, `UI_ALLOWED_HOSTS`, `UI_ALLOWED_EMAILS`, `UI_PASSWORD`, `UI_SESSION_SECRET`, `UI_SESSION_TTL`, `UI_COOKIE_SECURE`, `DATA_DIR`. İsteğe bağlı bağımlılık: `cryptography` (`pip install "komuta-stack-kit[ui]"`).
 
 ## 14. Tasarım kararları
 
@@ -423,4 +457,4 @@ Sözleşmenin (tasarım belgesi §7) açık bıraktığı yerlerde en güvenli v
 16. **Telegram onayı kullanıcıya bağlıdır** ve `edited_message` komut çalıştırmaz.
 17. **Hook `X-Timestamp`** isteğe bağlıdır; v1 biçimi geçerli kalır. Zaman damgalı imza başlık silinerek v1 imzasına dönüştürülemez (imzalanan metin farklıdır), bu yüzden geri dönüş güvenlidir.
 18. **Sonsuz/NaN sayılar** araç argümanlarında reddedilir (JSON yanıtlarını bozar ve onay özetinde belirsizlik yaratır).
-19. **Yönetim arayüzü güvenli varsayılanla kapalıdır** (kimlik yoksa 403); `aud` için `UI_ALLOWED_HOSTS` önerilir, verilmezse istek host'u kullanılır. Komuta modu için `cryptography` isteğe bağlı extra'dır; çekirdek bağımlılıklar değişmedi.
+19. **Köprü kapısı** kapalı yüzeyde 404 döner (401 değil, varlık sızdırılmaz) ve kimlik denetiminden önce çalışır; varsayılan hepsi açık, böylece mevcut kurulumlar değişmez. Yönetim paneli çekirdekte değildir (ayrı paket `komuta-stack-ui`).

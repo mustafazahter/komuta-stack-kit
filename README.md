@@ -29,7 +29,7 @@ Bir Python fonksiyonu yaz, `@tool` de: HTTP köprüsü, MCP sunucusu, webhook, T
 - [Webhook giriş / çıkış](#webhook-giriş--çıkış)
 - [Stack'leri birbirine bağla](#stackleri-birbirine-bağla)
 - [Telegram](#telegram)
-- [Yönetim arayüzü](#yönetim-arayüzü)
+- [Köprü kapısı](#köprü-kapısı)
 - [CLI](#cli)
 - [Ayarlar](#ayarlar)
 - [Stack reposuna ekleme (vendor)](#stack-reposuna-ekleme-vendor)
@@ -50,10 +50,9 @@ Bir Python fonksiyonu yaz, `@tool` de: HTTP köprüsü, MCP sunucusu, webhook, T
 | 📣 **Olaylar** | `emit("order.opened", data)` → bellek günlüğü + imzalı webhook (5 deneme, üstel geri çekilme). |
 | 🔗 **Köprü istemcisi** | `Bridges.from_env()` ile başka stack'lerin araçlarını çağır; aynı süreçte `local`. |
 | 💬 **Telegram** | Uzun polling, izin listesi, `@command`, otomatik `/help` `/id`, düğmeli onay — telegram kütüphanesi gerekmez. |
-| 🖥️ **Yönetim arayüzü** | `mount_ui(...)` → `/ui`: Komuta girişi (ES256 JWT) veya parola, CSRF, sıkı CSP, ayar ve yalnız-yazılır sır depoları, ortak tasarım dili. |
 | 🩺 **CLI** | `python -m stack_kit tools \| call \| doctor \| new-plugin` — `doctor` sır sızdırmaz. |
 
-Bağımlılıklar yalnız **fastapi, uvicorn, httpx, pydantic>=2** (yönetim arayüzünün Komuta modu için isteğe bağlı `cryptography`: `[ui]`).
+Bağımlılıklar yalnız **fastapi, uvicorn, httpx, pydantic>=2**. Yönetim paneli isteğe bağlıdır: ayrı paket **komuta-stack-ui** (`stack_ui`).
 
 ## Mimari
 
@@ -250,34 +249,17 @@ get_stack().on_shutdown(bot.aclose)
 
 `ALLOWED_CHAT_IDS` boşsa bot yalnız `/id` ve `/start`'a yanıt verir: chat kimliğini öğren, ekle. Ağ kopması, 409 ve 429 durumlarında bekleyip devam eder; token hiçbir log'a yazılmaz.
 
-## Yönetim arayüzü
+## Köprü kapısı
 
-Her stack, Komuta girişiyle korunan küçük bir panel (`/ui`) açabilir: durum, ayarlar, yalnız-yazılır gizli değerler, kendi sayfalarınız. Derleme yok, dış istek yok; ortak tasarım dili (`komuta-ui.css`, `komuta-ui.js`) kitte.
-
-```python
-from stack_kit.ui import Setting, mount_ui, secret_store, secrets_router, settings_router, settings_store
-
-settings = settings_store([Setting("MAX_LOT", "float", default=0.1, min=0.01, max=5)])
-app = create_app(stack)
-mount_ui(app, stack, title="Benim stack'im", static_dir="ui",
-         api_router=[settings_router(settings), secrets_router(secret_store(), ["LLM_API_KEY"])])
-```
-
-| `UI_AUTH` | Ne zaman | Gerekli |
-|---|---|---|
-| `komuta` (varsayılan) | Komuta'da giriş korumalı yayın | `pip install "komuta-stack-kit[ui]"`, önerilen `UI_ALLOWED_HOSTS` |
-| `password` | kendi sunucunuz / docker compose | `UI_PASSWORD` (8+ karakter) |
-| `off` | yalnız yerel deneme | `UI_ALLOW_INSECURE=1` |
-
-Kimlik yoksa arayüz kapalıdır (403). Komuta'da `/health`, `/bridge/`, `/mcp`, `/hook/` yollarını girişten muaf tutun; kendi token'larıyla korunmaya devam ederler. Ayrıntı: [docs/UI.md](docs/UI.md) · güvenlik: [docs/SECURITY.md](docs/SECURITY.md#yönetim-arayüzü-ui).
-
-Denemek için (parola modu):
+`/bridge/*`, `/mcp`, `/hook/*` ayrı ayrı kapatılabilir; kapalı yüzey 404 döner. Varsayılan hepsi açık.
 
 ```bash
-uv pip install -e ".[ui]"
-UI_AUTH=password UI_PASSWORD=change-me-please BRIDGE_TOKEN=dev-token-change-me-0123456789 \
-DATA_DIR=/tmp/ui-demo-data .venv/bin/python examples/ui_stack.py      # http://127.0.0.1:8080/ui/
+python -m stack_kit gate status
+python -m stack_kit gate disable mcp
+python -m stack_kit gate rotate          # yeni köprü token'ı: yalnız bir kez gösterilir, yalnız özeti saklanır
 ```
+
+Ayrıntı: [API.md §8b](docs/API.md#8b-köprü-kapısı-bridgegate).
 
 ## CLI
 

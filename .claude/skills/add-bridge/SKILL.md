@@ -39,3 +39,11 @@ if r.get("needs_confirmation"):          # önizlemeyi insana göster, onaylarsa
 ```
 
 Ağ hataları sonuç döner (`timeout`, `unreachable`, `remote_error`); aynı araç adı iki köprüde varsa `BridgeError(name_conflict)`. Test kalıbı: `tests/test_bridges.py` (`httpx.ASGITransport(app=create_app(...))`).
+
+Yüzeyler kapalı olabilir (köprü kapısı; kapalı = 404). Kontrol ve açma:
+
+```bash
+.venv/bin/python -m stack_kit gate status
+.venv/bin/python -m stack_kit gate enable bridge
+```
+

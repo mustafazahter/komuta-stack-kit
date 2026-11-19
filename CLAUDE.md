@@ -9,9 +9,9 @@ Komuta stack'lerinin ortak köprü kütüphanesi (`stack_kit`, protokol v1). Sta
   - `app.py` `create_app`/`run`/`BridgeConfig` (HTTP uçları, kimlik, hız ve gövde sınırı)
   - `mcp.py` `/mcp` JSON-RPC · `events.py` olay tamponu, giden webhook, imzalar · `bridges.py` `Bridges` istemcisi
   - `telegram.py` uzun polling bot · `settings.py` env/.env · `redact.py` sır maskeleme · `cli.py` CLI
-  - `ui/` yönetim arayüzü (`mount_ui`, Komuta JWT, parola oturumu, CSRF, sır/ayar depoları) · `ui_assets/` ortak tasarım dili (CSS/JS/ikon/örnek sayfa)
+  - `gate.py` köprü kapısı (`BridgeGate`: /bridge, /mcp, /hook aç/kapat, kapı token'ı)
 - `tests/` pytest (dış HTTP her zaman `httpx.MockTransport`/`ASGITransport`)
-- `docs/` API, PROTOCOL, SECURITY, RECIPES, UI · `examples/` çalışır örnekler
+- `docs/` API, PROTOCOL, SECURITY, RECIPES (yönetim paneli ayrı repo: `../stack-ui`, `komuta-stack-ui`) · `examples/` çalışır örnekler
 - `.claude/skills/` bu repo becerileri · `skills-shared/` stack repolarına kopyalanan beceri şablonları
 - `scripts/check.sh` test · `scripts/sync-kit.sh` vendor
 
@@ -19,7 +19,7 @@ Komuta stack'lerinin ortak köprü kütüphanesi (`stack_kit`, protokol v1). Sta
 
 - Kurulum + test: `scripts/check.sh` (ya da `uv venv --python 3.12 && uv pip install -e ".[dev]" && .venv/bin/python -m pytest`)
 - Örnek sunucu: `BRIDGE_TOKEN=dev-token-change-me-0123456789 .venv/bin/python examples/hello_stack.py`
-- CLI: `.venv/bin/python -m stack_kit tools | call <ad> '<json>' | doctor | new-plugin <ad>`
+- CLI: `.venv/bin/python -m stack_kit tools | call <ad> '<json>' | doctor | new-plugin <ad> | gate status|enable|disable|rotate|revoke`
 - Vendor: `scripts/sync-kit.sh <stack-repo> [--skills]`
 
 ## Kurallar
@@ -35,5 +35,5 @@ Komuta stack'lerinin ortak köprü kütüphanesi (`stack_kit`, protokol v1). Sta
 - `confirm=True` akışını gevşetme; MCP'ye tek adımlı onay ekleme; `confirm_id`'yi çok kullanımlık yapma.
 - Yeni çalışma zamanı bağımlılığı ekleme (stack repoları kiti olduğu gibi kopyalıyor).
 - Protokol v1'de alan kaldırma veya anlam değiştirme.
-- Arayüzde satır içi script/style, dış CDN/yazı tipi, altın/kahve/turuncu/bej/mor renk; sırları API'den geri döndürmek; `UI_AUTH` varsayılanını gevşetmek.
+- Kit'e panel/HTML/CSS/JS, parola veya `cryptography` eklemek (panel `komuta-stack-ui` paketindedir; `stack_kit` ona bağımlı olmaz).
 - Bu repoda git commit/push (kullanıcı kontrol edecek).
