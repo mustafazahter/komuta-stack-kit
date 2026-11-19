@@ -3,7 +3,8 @@
 #
 #   scripts/sync-kit.sh <target-repo>            copy stack_kit/ -> <target-repo>/stack_kit/
 #   scripts/sync-kit.sh <target-repo> --skills   also copy skills-shared/* -> <target-repo>/.claude/skills/
-#                                                (existing skill folders in the target are kept)
+#                                                (an existing, different skill is kept; the kit
+#                                                 version is left next to it as SKILL.md.kit-new)
 set -euo pipefail
 
 KIT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -34,7 +35,13 @@ if [[ "$WITH_SKILLS" == "--skills" ]]; then
   for dir in "$KIT_DIR"/skills-shared/*/; do
     name="$(basename "$dir")"
     if [[ -e "$TARGET/.claude/skills/$name" ]]; then
-      echo "skill $name exists in target, kept"
+      # never overwrite a stack's own (possibly customised) skill
+      if cmp -s "$dir/SKILL.md" "$TARGET/.claude/skills/$name/SKILL.md"; then
+        echo "skill $name up to date"
+      else
+        cp "$dir/SKILL.md" "$TARGET/.claude/skills/$name/SKILL.md.kit-new"
+        echo "WARNING: skill $name differs from the kit; kept yours, kit version saved as .claude/skills/$name/SKILL.md.kit-new (merge by hand, then delete it)" >&2
+      fi
     else
       cp -R "$dir" "$TARGET/.claude/skills/$name"
       echo "skill $name -> $TARGET/.claude/skills/$name"

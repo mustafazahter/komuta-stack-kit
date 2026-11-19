@@ -13,6 +13,9 @@ Her stack küçük bir yönetim paneli taşıyabilir: durum, kurulum, ayarlar, g
 7. [JS yardımcıları (`KUI`)](#7-js-yardımcıları-kui)
 8. [Yeni sayfa ekle](#8-yeni-sayfa-ekle)
 9. [Ortam değişkenleri](#9-ortam-değişkenleri)
+10. [Stack'in kendi statik klasörü](#10-stackin-kendi-statik-klasörü)
+11. [Uçları doğrulamak](#11-uçları-doğrulamak)
+12. [Birleşik servis (iki stack, tek `/ui`)](#12-birleşik-servis-iki-stack-tek-ui)
 
 ## 1. Hızlı başlangıç
 
@@ -63,6 +66,7 @@ Komuta tarafı (konsol veya Komuta MCP; manifestte ifade edilemez): servis için
 ### `password` (kendi barındıranlar)
 
 - `UI_PASSWORD` (en az 8 karakter) yoksa arayüz kapalı.
+- Girişsiz bir sayfaya gidilirse `/ui/login?next=<istenen yol>` adresine yönlendirilir; girişten sonra o yola **ve `#rota`ya** dönülür. `next` yalnız bu uygulamanın `/ui/` yolları olabilir (başka alan adı, `//`, `..`, `/ui/api/`, `/ui/login` reddedilir → `/ui/`).
 - `/ui/login` → imzalı oturum çerezi `skui_session` (HttpOnly, SameSite=Strict, Path=/ui, HTTPS'te Secure; `UI_COOKIE_SECURE=auto|true|false`), süre `UI_SESSION_TTL` (12 sa).
 - Parola sabit zamanlı karşılaştırılır; IP başına 5 dk'da 5 hatalı deneme → 429.
 - Çerez imza anahtarı `UI_SESSION_SECRET` (yoksa süreç başına rastgele: yeniden başlatınca oturumlar düşer) ve parolanın özetinden türetilir: parola değişince tüm oturumlar geçersiz olur.
@@ -85,7 +89,9 @@ from stack_kit.ui import (
 
 | Ad | İmza / anlam |
 |---|---|
-| `mount_ui` | `mount_ui(app, stack=None, *, title=None, static_dir=None, api_router=None, config=None, index="index.html") -> UIRuntime`. `create_app`'ten sonra bir kez çağrılır. `api_router`: bir veya birden çok `APIRouter`; `/ui/api` altına kimlik + CSRF korumasıyla eklenir. |
+| `mount_ui` | `mount_ui(app, stack=None, *, title=None, static_dir=None, api_router=None, config=None, index="index.html", no_access_page=None, setup_hint=None) -> UIRuntime`. `create_app`'ten sonra **bir kez** çağrılır (ikinci çağrı `RuntimeError`). `api_router`: bir veya birden çok `APIRouter`; `/ui/api` altına kimlik + CSRF korumasıyla eklenir. `no_access_page` ve `setup_hint`: aşağıda "Erişim yok sayfası". |
+| `safe_next(value)` | Giriş sonrası yönlendirme hedefini `/ui/` yollarıyla sınırlar (açık yönlendirme yok). |
+| `UIAuthError` | `status`, `code`, `message` taşıyan kimlik hatası (özel erişim sayfası bunu alır). |
 | `UIConfig` | Alanlar: `auth`, `allow_insecure`, `identity_keys_url`, `allowed_hosts`, `allowed_emails`, `password`, `session_secret`, `session_ttl`, `cookie_secure`, `login_fail_limit` (5), `login_fail_window` (300), `key_cache_ttl` (300), `leeway` (60), `keys_transport` (testler). `UIConfig.from_env()`. |
 | `current_user` | FastAPI bağımlılığı → `UIUser(id, email, method, session)`; `user.label` (e-posta veya kimlik), `user.public()`. Kimlik yoksa 401 (`ui_login_required`) / 403 (`ui_unauthorized`, `ui_forbidden`, `ui_disabled`). |
 | `require_csrf` | POST/PUT/PATCH/DELETE için `X-CSRF-Token` başlığı = `skui_csrf` çerezi ve aynı host'tan `Origin`/`Referer`. `mount_ui` kendi router'larına otomatik ekler. |
@@ -96,6 +102,18 @@ from stack_kit.ui import (
 | `Setting(name, type="str", default=None, description="", choices=[], min=None, max=None, pattern=None, env=None, max_length=1000)` | `type`: `str`, `int`, `float`, `bool`, `choice`. `env`: ezdiği ortam değişkeninin adı (varsayılan aynı ad). Sonsuz/NaN reddedilir. |
 | `secret_store(path=None)` / `settings_store(schema, path=None)` | Kısayollar (`secret_store` dosya başına tek örnek). |
 | `verify_identity(token, *, keys, audiences, leeway=60)` | JWT'yi doğrular → `KomutaIdentity(sub, email, sid, exp, claims)`; hata → `IdentityError(reason)` (token log'lanmaz). |
+
+### Erişim yok sayfası
+
+Kimlik yoksa HTML isteklerine 403 sayfası döner (API istekleri JSON kalır). Varsayılan sayfa, `UI_AUTH=komuta` iken Komuta kurulumunun 3 adımını kısaca gösterir (girişi aç, kimlik iletmeyi aç, makine yollarını girişsiz aç; `KOMUTA_SETUP_STEPS`). Stack kendi ipucunu ekleyebilir ya da sayfayı tümüyle değiştirebilir; işleyiciyi ezmeye gerek yok:
+
+```python
+mount_ui(app, stack, setup_hint="Kurulum: README → Yönetim arayüzü")          # varsayılan sayfaya bir satır
+mount_ui(app, stack, no_access_page="<!doctype html><title>{{title}}</title><p>{{message}}</p><p>{{hint}}</p>")
+mount_ui(app, stack, no_access_page=lambda request, error: f"<p>{error.code}</p>")   # veya async; Response da dönebilir
+```
+
+Şablondaki `{{title}}`, `{{message}}`, `{{code}}`, `{{hint}}` HTML-kaçışlı yerleştirilir. Kendi sayfanız da CSP altındadır: satır içi stil/script yerine `/ui/_kit/komuta-ui.css` bağlayın.
 
 Yerleşik uçlar: `GET /ui/api/me` → `{user, title, auth, stack}`, `GET /ui/api/status` → stack adı/sürüm/çalışma süresi, araçlar, hook'lar, komutlar, eklenti hataları, son 20 olay, webhook sayaçları.
 
@@ -173,7 +191,10 @@ Canlı galeri: `/ui/_kit/example/components.html` (örnek sayfa açıkken `/ui/c
 | `dialog.modal`, `.modal-body`, `.modal-foot` | onay penceresi (JS ile) |
 | `.auth`, `.auth-card` | giriş/mesaj sayfası |
 | `.icon` + `<use href="/ui/_kit/icons.svg#ad">` | ince çizgi ikonlar: mark, home, grid, sliders, key, tool, activity, plug, list, clock, shield, user, logout, sun, moon, check, x, alert, info, refresh, arrow-right, lock, trash, message |
-| `.visually-hidden`, `.skip-link`, `.hide-mobile`, `.show-mobile`, `.muted`, `.small`, `.t-center` | yardımcılar |
+| `.hide-mobile` / `.show-mobile` | 860 px ve altında gizle / yalnız 860 px ve altında göster (yan menü ↔ alt menü ile aynı kırılım) |
+| `.visually-hidden`, `.skip-link`, `.muted`, `.small`, `.t-center`, `.t-right` | yardımcılar |
+
+Hareket: `.enter` yalnız `transform` canlandırır (opaklık değil) ve yalnız `prefers-reduced-motion: no-preference` iken uygulanır; hiçbir animasyon `fill-mode: both` kullanmaz. Böylece gizli/arka plan sekmede animasyon hiç çalışmasa da içerik görünür kalır.
 
 Erişilebilirlik: metin kontrastı AA (vurgu beyazda 7:1, ikincil metin 5.2:1+), her etkileşimde görünür odak halkası, `skip-link`, dokunma hedefleri 44 px, `prefers-reduced-motion` tüm hareketi durdurur. 375 px genişlikte yatay kaydırma yok (tarayıcıda ölçüldü).
 
@@ -188,6 +209,7 @@ Erişilebilirlik: metin kontrastı AA (vurgu beyazda 7:1, ikincil metin 5.2:1+),
 | `KUI.poll(fn, ms, {immediate, onError})` | sekme görünürken yoklar; `stop()` döner |
 | `KUI.el(tag, attrs, ...children)`, `KUI.icon(name)`, `KUI.$`, `KUI.$all`, `KUI.clear` | DOM kurucu (metin her zaman `textContent`; XSS'e kapalı) |
 | `KUI.number`, `KUI.duration`, `KUI.timeAgo` | biçimlendirme |
+| `KUI.markNav()` | `.nav` ve `.bottombar` içinde etkin öğeyi `aria-current="page"` ile işaretler: yol eşleşmesi + `#rota` (hash routing). `#/bots` bağlantısı `#/bots/42` adresinde de etkindir; eşleşen hash yoksa hash'siz bağlantı, o da yoksa ilk hash bağlantısı. `hashchange`'de kendiliğinden yeniden çalışır. |
 | `KUI.loadMe()` | `[data-title]`, `[data-user]`, `[data-stack-version]` doldurur; `[data-logout]` yalnız parola modunda görünür |
 | `KUI.setTheme("light"|"dark")`, `KUI.theme()` | tema |
 
@@ -214,3 +236,80 @@ Erişilebilirlik: metin kontrastı AA (vurgu beyazda 7:1, ikincil metin 5.2:1+),
 | `UI_SESSION_TTL` | `43200` | oturum süresi (sn) |
 | `UI_COOKIE_SECURE` | `auto` | `auto` (HTTPS veya `X-Forwarded-Proto: https`), `true`, `false` |
 | `DATA_DIR` | `data` | `ui-secrets.json`, `ui-settings.db` |
+
+## 10. Stack'in kendi statik klasörü
+
+`/ui/_kit/*` yalnız kitin dosyalarını verir. Stack'in kendi sayfaları `static_dir` ile `/ui/` altında servis edilir:
+
+```python
+mount_ui(app, stack, static_dir=Path(__file__).parent / "ui")      # ui/index.html → /ui/ , ui/bots.js → /ui/bots.js
+```
+
+- Her istek önce kimlik denetiminden geçer (giriş sayfası ve `/ui/_kit/` hariç).
+- Yol çözülür ve `static_dir` dışına çıkan (`..`, `%2e%2e`, sembolik bağla dışarı) istekler 404 olur; `.` ile başlayan dosyalar (`.env`, `.git`) verilmez; dizin istekleri `index.html`'e gider; `index=` ile `/ui/` dosyası değiştirilir.
+- HTML yanıtlarına CSRF çerezi eklenir; tüm yanıtlar güvenlik başlıklarını alır.
+- Klasörü Python paketinin içine koyuyorsanız (`src/<paket>/ui/`), yolu `Path(__file__)` ile verin; çalışma dizinine bağlı göreli yol kullanmayın (Docker'da `WORKDIR` farklı olabilir).
+- **Özel bir kalıp gerekiyorsa** (ör. birden çok klasör, SPA'da bilinmeyen yolları `index.html`'e düşürmek): `mount_ui`'den **önce** kendi rotanızı ekleyin ve aynı korumaları kullanın:
+
+```python
+from fastapi import Depends, Request
+from fastapi.responses import FileResponse
+from stack_kit.ui import UIUser, current_user
+
+PAGES = Path(__file__).parent / "ui"
+
+@app.get("/ui/app/{path:path}", include_in_schema=False)
+async def spa(path: str, user: UIUser = Depends(current_user)):
+    target = (PAGES / path).resolve()
+    if not target.is_relative_to(PAGES.resolve()) or not target.is_file() or target.name.startswith("."):
+        target = PAGES / "index.html"          # SPA geri dönüşü
+    return FileResponse(target)
+
+mount_ui(app, stack, static_dir=PAGES)
+```
+
+Rotanın `/ui/` altında olması, güvenlik başlıklarını (CSP vb.) ve kimlik hatalarında aynı erişim sayfasını otomatik getirir.
+
+## 11. Uçları doğrulamak
+
+FastAPI'nin yeni sürümleri (bu makinede 0.165) eklenen router'ları `app.routes` içinde açık rota olarak listelemez (`_IncludedRouter` nesnesi döner), bu yüzden "rotaları listele" ile doğrulama güvenilir değildir. Bunun yerine uçları `TestClient` ile **çağırın** (bu örnek çalıştırıldı, ayrıca `tests/test_ui_review.py::test_docs_verification_snippet`):
+
+```python
+from fastapi import APIRouter, Depends
+from fastapi.testclient import TestClient
+from stack_kit import BridgeConfig, Stack, create_app
+from stack_kit.ui import UIConfig, UIUser, current_user, mount_ui
+
+router = APIRouter()
+
+@router.get("/bots")
+async def bots(user: UIUser = Depends(current_user)):
+    return {"ok": True, "items": ["a"]}
+
+stack = Stack("v")
+app = create_app(stack, config=BridgeConfig(token="test-token-0123456789abcdef"), load_plugins=False)
+mount_ui(app, stack, api_router=router, config=UIConfig(auth="off", allow_insecure=True))
+with TestClient(app) as c:
+    assert c.get("/ui/api/bots").json() == {"ok": True, "items": ["a"]}
+    assert c.get("/ui/api/me").status_code == 200
+```
+
+Gerçek kimlikle denemek için parola modunu kullanın: önce `POST /ui/login` (JSON `{"password": ...}`), sonra yazma isteklerinde `X-CSRF-Token: <skui_csrf çerezi>` başlığı.
+
+## 12. Birleşik servis (iki stack, tek `/ui`)
+
+İki stack aynı süreçte çalışıyorsa (ör. mt5-trader'ın birleşik imajı, `BRIDGES=...=local`) tek bir FastAPI uygulaması ve **tek** `mount_ui` vardır; her stack kendi API router'ını verir, sayfalar tek klasörde sekmelenir:
+
+```python
+app = create_app(stack)                                    # tek uygulama (ortak Stack kaydı)
+mount_ui(app, stack, title="mt5 + ai", static_dir=UI_DIR, api_router=[
+    mt5_router,                                            # /ui/api/mt5/...  → APIRouter(prefix="/mt5")
+    ai_router,                                             # /ui/api/ai/...   → APIRouter(prefix="/ai")
+    settings_router(settings),
+])
+```
+
+- Sayfaları tek `static_dir` altında toplayın (`ui/index.html`, `ui/mt5.html`, `ui/ai.html` veya tek sayfada `#/mt5`, `#/ai` rotaları); menüye her stack için bir sekme koyun (`KUI.markNav` hash rotalarını da işaretler).
+- Router'lara çakışmasın diye önek verin (`APIRouter(prefix="/mt5")`).
+- Sınırlar: tek başlık, tek kimlik yapılandırması (`UI_*` değişkenleri iki stack için ortak), tek oturum; `/ui/api/status` yalnız `mount_ui`'ye verilen stack'i gösterir (iki stack'in araçları aynı `Stack` kaydındaysa ikisi de görünür). Ayrı başlık, ayrı izin listesi veya ayrı parola gerekiyorsa iki ayrı servis olarak yayınlayın. Ayar/sır depoları aynı `DATA_DIR`'i paylaşır: ayar ve sır adlarına stack öneki verin (`MT5_MAX_LOT`, `AI_LLM_API_KEY`).
+

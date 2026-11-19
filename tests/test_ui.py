@@ -260,7 +260,7 @@ def test_password_login_flow(tmp_path):
         page = c.get("/ui/login")
         assert page.status_code == 200 and "UI_PASSWORD" in page.text
         r = login(c)
-        assert r.status_code == 200 and r.json() == {"ok": True}
+        assert r.status_code == 200 and r.json() == {"ok": True, "next": "/ui/"}
         cookies = r.headers.get_list("set-cookie")
         session = next(h for h in cookies if h.startswith("skui_session="))
         assert "HttpOnly" in session and "SameSite=strict" in session and "Secure" in session and "Path=/ui" in session

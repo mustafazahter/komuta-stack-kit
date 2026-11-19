@@ -17,4 +17,5 @@ description: Add or change a page, component or helper of the shared admin UI in
    DATA_DIR=/tmp/ui-demo-data .venv/bin/python examples/ui_stack.py
    ```
    `http://127.0.0.1:8080/ui/` ve `/ui/components.html`: açık + koyu tema, 375 px genişlik.
-4. Tüm testler: `scripts/check.sh`. Ardından stack repolarına `scripts/sync-kit.sh <repo>` (assets de kopyalanır).
+4. Tüm testler: `scripts/check.sh`. Ardından stack repolarına `scripts/sync-kit.sh <repo> [--skills]` (arayüz dosyaları da kopyalanır; stack'te farklılaşmış bir skill ezilmez, kit sürümü `SKILL.md.kit-new` olarak yanına bırakılır).
+5. `mount_ui` parametre eklerken geriye uyumlu kalın (anahtar kelime, varsayılanlı); `docs/UI.md` §3 tablosunu güncelleyin.
