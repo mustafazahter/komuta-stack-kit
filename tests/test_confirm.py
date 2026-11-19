@@ -71,6 +71,10 @@ async def test_stack_confirm_expiry(stack):
 
 @pytest.mark.anyio
 async def test_confirmed_shortcut_and_roundtrip_switch(stack, monkeypatch):
+    # trade/admin confirm tools: the one-step shortcut is OFF by default
+    r = await stack.call("demo.buy", {"symbol": "X"}, confirmed=True)
+    assert r.get("needs_confirmation") is True
+    monkeypatch.setenv("BRIDGE_ALLOW_ONESTEP_CONFIRM", "1")
     r = await stack.call("demo.buy", {"symbol": "X"}, confirmed=True)
     assert r["ok"] is True
     monkeypatch.setenv("BRIDGE_REQUIRE_CONFIRM_ROUNDTRIP", "true")
@@ -79,3 +83,18 @@ async def test_confirmed_shortcut_and_roundtrip_switch(stack, monkeypatch):
     # explicit override wins
     r = await stack.call("demo.buy", {"symbol": "X"}, confirmed=True, allow_shortcut=False)
     assert r.get("needs_confirmation") is True
+
+
+@pytest.mark.anyio
+async def test_read_scope_confirm_tool_keeps_shortcut():
+    from stack_kit import Stack
+
+    s = Stack("r")
+
+    @s.tool("r.export", confirm=True, scope="read")
+    def export() -> str:
+        return "done"
+
+    assert (await s.call("r.export", confirmed=True)) == {"ok": True, "result": "done"}
+    s.allow_onestep_confirm = False  # only affects trade/admin
+    assert (await s.call("r.export", confirmed=True))["ok"] is True

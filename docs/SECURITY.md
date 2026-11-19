@@ -31,7 +31,10 @@ Bir stack servisi internete açık olabilir (Komuta `network.public: true`) ve p
 - **Sır commit'lemeyin.** `.env` `.gitignore` içindedir; `.env.example` boş değer taşır. Komuta'da sırları `secrets` + `valueFrom.secret` ile verin.
 - Token'ları güçlü üretin: `python -c "import secrets; print(secrets.token_urlsafe(32))"`. `BRIDGE_TOKEN`, `HOOK_SECRET` ve her `WEBHOOKS_OUT` secret'ı birbirinden farklı olsun.
 - Para hareketi yapan veya geri alınamaz her araç `confirm=True` olmalı. `confirm` bayrağını kaldırmayın; AI'nın onaysız para hareketi yapabilmesi bu projede başarısızlık sayılır.
-- HTTP `confirmed:true` kısayolu yetkili otomasyonlar içindir. Köprü token'ını AI'ya veya üçüncü tarafa veriyorsanız `BRIDGE_REQUIRE_CONFIRM_ROUNDTRIP=true` yapın.
+- HTTP `confirmed:true` kısayolu yetkili otomasyonlar içindir; `scope` değeri `trade`/`admin` olan onaylı araçlarda bu kısayol varsayılan **kapalıdır** (iki adım zorunlu); yalnız `BRIDGE_ALLOW_ONESTEP_CONFIRM=1` ile açılır. `read` kapsamlı onaylı araçlarda eskisi gibi çalışır.
+- `run()` varsayılan olarak `0.0.0.0` (tüm arayüzler) dinler: Komuta/konteyner için gereklidir. Kendi makinenizde/sunucunuzda çalıştırıyorsanız `HTTP_HOST=127.0.0.1` verin (`doctor` uyarır, açılışta INFO log'u yazılır).
+- MCP toplu istekleri sınırlıdır (`MCP_MAX_BATCH`, `MCP_MAX_RESPONSE_BYTES`): bellek büyütme saldırısına karşı.
+- Köprü token'ını AI'ya veya üçüncü tarafa veriyorsanız `BRIDGE_REQUIRE_CONFIRM_ROUNDTRIP=true` yapın.
 - Plugin'ler sizin kodunuzdur ve aynı süreçte, aynı yetkiyle çalışır. Güvenmediğiniz plugin'i `plugins/` klasörüne koymayın.
 - Araç dönüşlerine ve `ToolError` mesajlarına sır koymayın; bunlar çağırana aynen gider. Sır içeren değeri log'lamanız gerekiyorsa önce `register_secret(value)` çağırın.
 - **Tekrar saldırısı:** düz `X-Signature` (v1) ve gövde sırrı (`body_secret_field`) zaman damgası taşımaz; yakalanan bir istek yeniden gönderilebilir. Gönderen destekliyorsa `X-Timestamp` biçimini kullanın, mümkünse `HOOK_REQUIRE_TIMESTAMP=true` yapın ve hook işleyicilerini idempotent yazın (olay kimliğiyle tekrarları ayıklayın, para hareketinde `idempotency_key`).

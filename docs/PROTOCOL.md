@@ -19,6 +19,8 @@ U=http://127.0.0.1:18765
 |---|---|---|
 | `BRIDGE_TOKEN` | evet (yoksa rastgele üretilir, log'a bir kez yazılır) | Tüm korumalı uçların ortak gizli anahtarı. 32+ karakter önerilir. |
 | `BRIDGE_REQUIRE_CONFIRM_ROUNDTRIP` | hayır (`false`) | `true` → HTTP'de `confirmed:true` kısayolu kapanır. |
+| `BRIDGE_ALLOW_ONESTEP_CONFIRM` | hayır (`false`) | `true` → `trade`/`admin` kapsamlı onaylı araçlarda da `confirmed:true` kısayolu (varsayılan kapalı). |
+| `MCP_MAX_BATCH`, `MCP_MAX_RESPONSE_BYTES` | hayır (`100`, `1048576`) | JSON-RPC toplu istek ve yanıt boyutu sınırı. |
 | `HOOK_SECRET` | hayır | Gelen webhook HMAC anahtarı. |
 | `WEBHOOKS_OUT` | hayır | `url\|secret,url2\|secret2` — olayların itileceği adresler. |
 | `WEBHOOKS_OUT_URL[_N]` + `WEBHOOKS_OUT_SECRET[_N]` | hayır | Parçalı biçim (N = 2..9), `WEBHOOKS_OUT` listesine eklenir. |
@@ -120,8 +122,9 @@ Yanıt biçimleri:
 
 ```bash
 curl -s -X POST $U/bridge/call/hello.transfer -H "Authorization: Bearer $T" -H 'Content-Type: application/json' \
-  -d '{"args":{"to":"bob","points":5},"confirmed":true,"idempotency_key":"transfer-bob-001"}'
+  -d '{"args":{"to":"bob","points":5},"confirm_id":"cf_...","idempotency_key":"transfer-bob-001"}'
 # {"ok":true,"result":{...}}           ikinci kez: {"ok":true,"result":{...},"idempotent_replay":true}
+# (hello.transfer trade kapsamlıdır: önce önizlemeyle confirm_id alın; tek adım yalnız BRIDGE_ALLOW_ONESTEP_CONFIRM=1 ile)
 ```
 
 #### Onay akışı (`confirm=True` araçlar)
@@ -129,7 +132,7 @@ curl -s -X POST $U/bridge/call/hello.transfer -H "Authorization: Bearer $T" -H '
 1. İlk çağrı → `needs_confirmation` + `confirm_id` + `preview`. Araç **çalışmaz**.
 2. Aynı argümanlarla `confirm_id` gönderilir → araç çalışır.
 3. `confirm_id`: araç adı + argüman özetine bağlı, **tek kullanımlık** (başarısız deneme de yakar), 120 sn.
-4. Kısayol: yetkili çağıran `"confirmed": true` ile tek adımda çalıştırabilir; `BRIDGE_REQUIRE_CONFIRM_ROUNDTRIP=true` bunu kapatır.
+4. Kısayol: yetkili çağıran `"confirmed": true` ile tek adımda çalıştırabilir (`scope` değeri `trade`/`admin` olan onaylı araçlarda bu kısayol varsayılan **kapalıdır** (iki adım zorunlu); yalnız `BRIDGE_ALLOW_ONESTEP_CONFIRM=1` ile açılır. `read` kapsamlı onaylı araçlarda eskisi gibi çalışır.); `BRIDGE_REQUIRE_CONFIRM_ROUNDTRIP=true` bunu kapatır.
 
 ```bash
 curl -s -X POST $U/bridge/call/hello.transfer -H "Authorization: Bearer $T" \
@@ -182,6 +185,7 @@ curl -s -X POST $U/hook/ping -H "X-Timestamp: $TS" -H "X-Signature: sha256=$SIG"
 
 - Tek uç, yalnız POST. Yanıtlar `application/json` (SSE yok, oturum yok). `GET /mcp` → 405.
 - Bearer token şart.
+- Toplu istek en çok `MCP_MAX_BATCH` (100) öğe; seri hale getirilmiş yanıt en çok `MCP_MAX_RESPONSE_BYTES` (1 MiB). Aşınca `-32600` ve HTTP 400.
 - Yöntemler: `initialize`, `notifications/initialized` (→ 202, gövdesiz), `ping`, `tools/list`, `tools/call`. Toplu istek (dizi) desteklenir; yalnız bildirimlerden oluşan dizi → 202.
 - Sürüm: istemcinin `protocolVersion`'ı destekleniyorsa aynen döner (`2025-11-25`, `2025-06-18`, `2025-03-26`, `2024-11-05`), değilse `2025-11-25`. `MCP-Protocol-Version` başlığı desteklenmeyen bir değerse 400.
 - Araç adı: `.` → `_` (`hello.greet` → `hello_greet`), `^[a-zA-Z0-9_-]{1,64}$`.

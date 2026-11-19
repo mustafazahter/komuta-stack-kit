@@ -88,6 +88,8 @@ Stack(name=None, version=None, *, events=None, require_confirm_roundtrip=None,
 | `version` | `STACK_VERSION` veya `"0.0.0"` | Sürüm metni. |
 | `events` | `[]` | Manifestte listelenecek olay adları (emit edilen adlar da otomatik eklenir). |
 | `require_confirm_roundtrip` | `None` → `BRIDGE_REQUIRE_CONFIRM_ROUNDTRIP` (false) | `True` ise HTTP `confirmed:true` kısayolu kapanır. |
+
+`Stack.allow_onestep_confirm` (özellik; `None` → `BRIDGE_ALLOW_ONESTEP_CONFIRM`, varsayılan false): `trade`/`admin` kapsamlı `confirm=True` araçlarda `confirmed:true` kısayoluna izin verir. Kapalıyken (varsayılan) bu araçlar her yoldan iki adım ister; `read` kapsamlı onaylı araçlar etkilenmez. `require_confirm_roundtrip` her zaman önceliklidir.
 | `tool_timeout` | `TOOL_TIMEOUT` veya 60 | Saniye. `0` sınırsız. |
 | `event_buffer` | `EVENTS_BUFFER` veya 500 | Bellekteki olay halka tamponu boyutu. |
 
@@ -184,6 +186,9 @@ run(stack=None, *, host=None, port=None, dotenv=".env", **uvicorn_kwargs) -> Non
 | `webhook_queue_size` | `WEBHOOKS_QUEUE_SIZE` | 1000 | Giden olay kuyruğu. |
 | `webhook_max_attempts` | `WEBHOOKS_MAX_ATTEMPTS` | 5 | Hedef başına deneme. |
 | `webhook_backoff` | `WEBHOOKS_BACKOFF` | 1.0 sn | Üstel geri çekilme tabanı (1, 2, 4, 8 sn; üst sınır 30). |
+| `mcp_max_batch` | `MCP_MAX_BATCH` | 100 | JSON-RPC toplu istek öğe sınırı (aşınca -32600, HTTP 400). |
+| `mcp_max_response_bytes` | `MCP_MAX_RESPONSE_BYTES` | 1 MiB | MCP yanıt boyutu sınırı. |
+| `allow_onestep_confirm` | `BRIDGE_ALLOW_ONESTEP_CONFIRM` | `None` (=false) | `trade`/`admin` onaylı araçlarda tek adım kısayolu. |
 | `webhook_drain_timeout` | `WEBHOOKS_DRAIN_TIMEOUT` | 5 sn | Kapanışta kuyruktaki/yoldaki teslimatlar için bekleme; kalanlar düşürülür, sayılır ve log'lanır. |
 | `token_generated` | — | `False` | Token üretildiyse `True`. |
 
@@ -458,3 +463,5 @@ Sözleşmenin (tasarım belgesi §7) açık bıraktığı yerlerde en güvenli v
 17. **Hook `X-Timestamp`** isteğe bağlıdır; v1 biçimi geçerli kalır. Zaman damgalı imza başlık silinerek v1 imzasına dönüştürülemez (imzalanan metin farklıdır), bu yüzden geri dönüş güvenlidir.
 18. **Sonsuz/NaN sayılar** araç argümanlarında reddedilir (JSON yanıtlarını bozar ve onay özetinde belirsizlik yaratır).
 19. **Köprü kapısı** kapalı yüzeyde 404 döner (401 değil, varlık sızdırılmaz) ve kimlik denetiminden önce çalışır; varsayılan hepsi açık, böylece mevcut kurulumlar değişmez. Yönetim paneli çekirdekte değildir (ayrı paket `komuta-stack-ui`).
+20. **Tek adım onay kısayolu `trade`/`admin` araçlarında varsayılan kapalı** (sızma testi bulgusu: ticaret stack'i ayarı unutursa para aracı tek adımda çalışmasın). Geriye uyumluluk: bu araçları `confirmed:true` ile tek adımda çağıran otomasyonlar artık `needs_confirmation` alır; `BRIDGE_ALLOW_ONESTEP_CONFIRM=1` eski davranışı geri getirir.
+21. **MCP toplu istek ve yanıt boyutu sınırlı** (100 öğe, 1 MiB; env ile ayarlanır).

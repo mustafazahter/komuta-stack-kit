@@ -72,7 +72,22 @@ def test_http_confirm_flow(client, auth):
     assert r.status_code == 409 and r.json()["error"]["code"] == "confirm_unknown"
 
     r = client.post("/bridge/call/demo.buy", json={"args": {"symbol": "XAUUSD"}, "confirmed": True}, headers=auth)
-    assert r.json()["ok"] is True
+    assert r.json()["needs_confirmation"] is True  # trade tool: no one-step shortcut by default
+
+
+def test_onestep_confirm_opt_in():
+    stack = build_demo_stack()
+    app = create_app(stack, config=BridgeConfig(token=TOKEN, allow_onestep_confirm=True), load_plugins=False)
+    with TestClient(app) as c:
+        r = c.post("/bridge/call/demo.buy", json={"args": {"symbol": "X"}, "confirmed": True},
+                   headers={"Authorization": f"Bearer {TOKEN}"})
+        assert r.json()["ok"] is True
+    app2 = create_app(build_demo_stack(), config=BridgeConfig(token=TOKEN, allow_onestep_confirm=True,
+                                                             require_confirm_roundtrip=True), load_plugins=False)
+    with TestClient(app2) as c:
+        r = c.post("/bridge/call/demo.buy", json={"args": {"symbol": "X"}, "confirmed": True},
+                   headers={"Authorization": f"Bearer {TOKEN}"})
+        assert r.json()["needs_confirmation"] is True  # roundtrip requirement still wins
 
 
 def test_roundtrip_required_disables_shortcut():
@@ -94,7 +109,8 @@ def test_roundtrip_env(monkeypatch):
         assert r.json()["needs_confirmation"] is True
 
 
-def test_events_endpoint(client, auth):
+def test_events_endpoint(client, auth, stack):
+    stack.allow_onestep_confirm = True
     client.post("/bridge/call/demo.buy", json={"args": {"symbol": "A"}, "confirmed": True}, headers=auth)
     client.post("/bridge/call/demo.buy", json={"args": {"symbol": "B"}, "confirmed": True}, headers=auth)
     r = client.get("/bridge/events", headers=auth).json()

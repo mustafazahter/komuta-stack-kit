@@ -44,7 +44,7 @@ curl -s -X POST $U/bridge/call/hello.greet -H "Authorization: Bearer $T" \
 Para hareketi yapan (`confirm=True`) bir aracı n8n'den çalıştırmanın iki yolu var:
 
 - **İki adım (önerilen):** ilk yanıttaki `confirm_id`'yi bir onay adımından (ör. Telegram/Slack onayı) sonra aynı argümanlarla geri gönderin.
-- **Tek adım:** gövdeye `"confirmed": true` ekleyin. Bunu yalnız akışın kendisi zaten bir onay içeriyorsa yapın. Sunucuda `BRIDGE_REQUIRE_CONFIRM_ROUNDTRIP=true` ise bu kısayol çalışmaz.
+- **Tek adım:** gövdeye `"confirmed": true` ekleyin (`scope` değeri `trade`/`admin` olan onaylı araçlarda bu kısayol varsayılan **kapalıdır** (iki adım zorunlu); yalnız `BRIDGE_ALLOW_ONESTEP_CONFIRM=1` ile açılır. `read` kapsamlı onaylı araçlarda eskisi gibi çalışır.). Bunu yalnız akışın kendisi zaten bir onay içeriyorsa yapın. Sunucuda `BRIDGE_REQUIRE_CONFIRM_ROUNDTRIP=true` ise bu kısayol çalışmaz.
 
 ## 2. TradingView alarmını almak
 

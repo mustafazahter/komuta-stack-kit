@@ -191,7 +191,7 @@ sequenceDiagram
 ```
 
 - `confirm_id` araç adı + argüman özetine bağlıdır: argüman değişirse reddedilir. Süresi dolmuş, kullanılmış ya da yanlış denenmiş kimlik reddedilir.
-- HTTP'de yetkili otomasyon `"confirmed": true` ile tek adımda çalıştırabilir; `BRIDGE_REQUIRE_CONFIRM_ROUNDTRIP=true` bu kısayolu kapatır.
+- HTTP'de yetkili otomasyon `"confirmed": true` ile tek adımda çalıştırabilir; `scope` değeri `trade`/`admin` olan onaylı araçlarda bu kısayol varsayılan **kapalıdır** (iki adım zorunlu); yalnız `BRIDGE_ALLOW_ONESTEP_CONFIRM=1` ile açılır. `read` kapsamlı onaylı araçlarda eskisi gibi çalışır. `BRIDGE_REQUIRE_CONFIRM_ROUNDTRIP=true` bu kısayolu kapatır.
 - **MCP'de kısayol yoktur**; AI her zaman iki adım yapmak zorundadır.
 - Telegram'da `ctx.run_tool(...)` önizlemeyi **Onayla / İptal** düğmeleriyle gösterir.
 

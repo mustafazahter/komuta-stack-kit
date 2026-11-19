@@ -51,6 +51,8 @@ async def test_remote_and_local():
         assert done["ok"] and done["result"]["bought"] == "XAUUSD"
         again = await bridges.call("demo.buy", {"symbol": "XAUUSD"}, confirm_id=r["confirm_id"])
         assert again["error"]["code"] == "confirm_unknown"
+        assert (await bridges.call("demo.buy", {"symbol": "X"}, confirmed=True))["needs_confirmation"]
+        remote.allow_onestep_confirm = True
         assert (await bridges.call("demo.buy", {"symbol": "X"}, confirmed=True))["ok"]
         assert (await bridges.call("demo.echo", {}))["error"]["code"] == "invalid_args"
         assert (await bridges.call("missing.tool"))["error"]["code"] == "not_found"

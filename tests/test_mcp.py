@@ -142,3 +142,31 @@ def test_batch_of_notifications_only(client, auth):
 def test_client_response_message_is_accepted(client, auth):
     r = rpc(client, auth, {"jsonrpc": "2.0", "id": 9, "result": {}})
     assert r.status_code == 202
+
+
+def test_batch_and_response_limits(stack):
+    from fastapi.testclient import TestClient
+
+    from stack_kit import BridgeConfig, create_app
+
+    from .conftest import TOKEN
+
+    app = create_app(stack, config=BridgeConfig(token=TOKEN, mcp_max_batch=5, mcp_max_response_bytes=4000),
+                     load_plugins=False)
+    auth = {"Authorization": f"Bearer {TOKEN}"}
+    with TestClient(app) as c:
+        ok = rpc(c, auth, [{"jsonrpc": "2.0", "id": i, "method": "ping"} for i in range(5)])
+        assert ok.status_code == 200 and len(ok.json()) == 5
+        big = rpc(c, auth, [{"jsonrpc": "2.0", "id": i, "method": "ping"} for i in range(6)])
+        assert big.status_code == 400 and big.json()["error"]["code"] == -32600 and "batch" in big.json()["error"]["message"]
+        many_lists = rpc(c, auth, [{"jsonrpc": "2.0", "id": i, "method": "tools/list"} for i in range(5)])
+        assert many_lists.status_code == 400 and "too large" in many_lists.json()["error"]["message"]
+
+
+def test_limits_from_env(monkeypatch):
+    from stack_kit import BridgeConfig
+
+    monkeypatch.setenv("MCP_MAX_BATCH", "7")
+    monkeypatch.setenv("MCP_MAX_RESPONSE_BYTES", "12345")
+    cfg = BridgeConfig.from_env()
+    assert cfg.mcp_max_batch == 7 and cfg.mcp_max_response_bytes == 12345

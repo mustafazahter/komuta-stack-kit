@@ -84,6 +84,9 @@ def test_cli_call_subprocess(tmp_path):
     r = run_cli("call", "demo.reset", '{"counter": "c1"}', cwd=tmp_path)
     assert r.returncode == 0 and "needs_confirmation" in r.stdout
     r = run_cli("call", "demo.reset", '{"counter": "c1"}', "--confirmed", cwd=tmp_path)
+    assert "needs_confirmation" in r.stdout  # admin scope: two steps by default
+    r = run_cli("call", "demo.reset", '{"counter": "c1"}', "--confirmed", cwd=tmp_path,
+                env={"BRIDGE_ALLOW_ONESTEP_CONFIRM": "1"})
     assert '"reset": "c1"' in r.stdout
     r = run_cli("call", "demo.hello", "not-json", cwd=tmp_path)
     assert r.returncode == 2
@@ -124,3 +127,30 @@ def test_doctor_with_dotenv_file(tmp_path):
     r = run_cli("doctor", cwd=tmp_path)
     assert r.returncode == 0, r.stdout
     assert "BRIDGE_TOKEN: set" in r.stdout and "DOTENV-secret" not in r.stdout
+
+
+def test_doctor_warns_about_all_interfaces(tmp_path):
+    r = run_cli("doctor", cwd=tmp_path)
+    assert "HTTP: 0.0.0.0:8080 (all interfaces" in r.stdout and "HTTP_HOST=127.0.0.1" in r.stdout
+    r = run_cli("doctor", cwd=tmp_path, env={"HTTP_HOST": "127.0.0.1"})
+    assert "[ok] HTTP: 127.0.0.1:8080" in r.stdout
+
+
+def test_plugin_dedup_hash_not_for_security():
+    text = (ROOT / "stack_kit" / "plugins.py").read_text()
+    assert "usedforsecurity=False" in text
+
+
+def test_run_logs_all_interfaces_notice(monkeypatch, caplog):
+    import logging
+
+    import uvicorn
+
+    from stack_kit import Stack, run
+
+    calls = {}
+    monkeypatch.setattr(uvicorn, "run", lambda app, host, port, **kw: calls.update(host=host, port=port))
+    monkeypatch.setenv("BRIDGE_TOKEN", "t" * 32)
+    caplog.set_level(logging.INFO)
+    run(Stack("r"), dotenv=None)
+    assert calls["host"] == "0.0.0.0" and "HTTP_HOST=127.0.0.1" in caplog.text

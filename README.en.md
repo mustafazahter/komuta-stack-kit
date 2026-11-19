@@ -128,7 +128,7 @@ Files starting with `_` are skipped. A failing plugin is logged, listed in `plug
 
 1. First call → `{"ok": false, "needs_confirmation": true, "confirm_id": "cf_...", "preview": ..., "expires_in": 120}`. Nothing runs.
 2. Same arguments + `confirm_id` → the tool runs. The id is single-use (even a failed attempt burns it) and bound to tool name + argument digest.
-3. HTTP shortcut `"confirmed": true` for trusted automation; disable with `BRIDGE_REQUIRE_CONFIRM_ROUNDTRIP=true`. **No shortcut on MCP.**
+3. HTTP shortcut `"confirmed": true` for trusted automation; for `trade`/`admin` scoped confirm tools it is **off by default** (enable with `BRIDGE_ALLOW_ONESTEP_CONFIRM=1`); disable everywhere with `BRIDGE_REQUIRE_CONFIRM_ROUNDTRIP=true`. **No shortcut on MCP.**
 
 ## Webhooks, events and bridges
 
