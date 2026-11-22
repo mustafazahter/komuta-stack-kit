@@ -165,7 +165,7 @@ async def test_commands_help_messages_and_errors():
     assert any("Unknown command" in t for t in out)
     assert "echo: merhaba" in out
     assert any("failed" in t for t in out) and not any(BOT_TOKEN in t for t in out)
-    assert "⚠️ piyasa kapalı" in out
+    assert "piyasa kapalı" in out
     assert texts(fake, STRANGER) == []
     assert fake.sent("setMyCommands")[0]["commands"][0] == {"command": "al", "description": "Alış emri / buy"}
 

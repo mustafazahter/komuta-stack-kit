@@ -353,7 +353,7 @@ Davranış:
 - Komutlar yalnız yeni mesajlarda (`message`) çalışır; düzenlenen mesajlar (`edited_message`) yok sayılır ve `getUpdates` bunları istemez (bir düzenleme komutu yeniden çalıştıramaz).
 - `/al@BotAdi ...` biçimi desteklenir. Yerleşik `/help` ve `/id` (ve `/start`) aynı adla bir komut kaydedilirse onun yerine geçer.
 - İşleyiciler görev olarak çalışır (polling döngüsü düğme beklerken tıkanmaz).
-- `ToolError` → `⚠️ <mesaj>`; diğer istisna → genel hata metni (ayrıntı yalnız log'da, token maskeli).
+- `ToolError` → `<mesaj>`; diğer istisna → genel hata metni (ayrıntı yalnız log'da, token maskeli).
 - Onay düğmesine yalnız aynı sohbetten ve izinli sohbetten basılabilir; başka sohbetten gelen basış reddedilir.
 - Hatalar: ağ kopması → üstel bekleme; 409 → `conflict_delay`; 429 → `retry_after`; 401/404 → "token reddedildi" log'u ve bot durur.
 - Token hiçbir log'a yazılmaz: httpx/httpcore INFO log'ları susturulur, log kayıtları maskelenir, `repr(bot)` token içermez.
