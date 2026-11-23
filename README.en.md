@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="assets/komuta-stack-banner.svg" alt="Komuta Stack" width="100%">
+
 # 🧩 komuta-stack-kit
 
 **The shared bridge of Komuta stacks.**
