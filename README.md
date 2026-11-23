@@ -2,10 +2,10 @@
 
 <img src="assets/komuta-stack-banner.svg" alt="Komuta Stack" width="100%">
 
-# 🧩 komuta-stack-kit
+# komuta-stack-kit
 
-**Komuta stack'lerinin ortak köprüsü.**
-Bir Python fonksiyonu yaz, `@tool` de: HTTP köprüsü, MCP sunucusu, webhook, Telegram komutu ve diğer stack'lerden çağrılabilir araç olsun.
+**Her projeyi ortak bir Komuta stack'ine uyduran geliştirici kiti.**
+Bir Python fonksiyonu yaz, `@tool` de: projenin işlevi HTTP köprüsünde, MCP sunucusunda ve diğer stack'lerde çağrılabilir bir araç olsun. Projen hangi alanda olursa olsun aynı küçük çekirdek yeter.
 
 [![Python 3.12](https://img.shields.io/badge/python-3.12-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
@@ -26,14 +26,14 @@ Bir Python fonksiyonu yaz, `@tool` de: HTTP köprüsü, MCP sunucusu, webhook, T
 - [Mimari](#mimari)
 - [Hızlı başlangıç](#hızlı-başlangıç)
 - [Tek dosyayla ilk aracını yaz](#tek-dosyayla-ilk-aracını-yaz)
+- [Mevcut projeyi stack'e çevir](#mevcut-projeyi-stacke-çevir)
 - [Plugin yaz (fork'la, `plugins/`'e koy)](#plugin-yaz)
-- [Onay akışı: para hareketi asla tek tıkla değil](#onay-akışı)
-- [Webhook giriş / çıkış](#webhook-giriş--çıkış)
+- [Onay akışı: geri alınamaz iş asla tek tıkla değil](#onay-akışı)
 - [Stack'leri birbirine bağla](#stackleri-birbirine-bağla)
-- [Telegram](#telegram)
 - [Köprü kapısı](#köprü-kapısı)
 - [CLI](#cli)
 - [Ayarlar](#ayarlar)
+- [İsteğe bağlı modüller](#isteğe-bağlı-modüller)
 - [Stack reposuna ekleme (vendor)](#stack-reposuna-ekleme-vendor)
 - [Geliştirici beceri paketi (Claude Code)](#geliştirici-beceri-paketi-claude-code)
 - [Test](#test)
@@ -42,19 +42,20 @@ Bir Python fonksiyonu yaz, `@tool` de: HTTP köprüsü, MCP sunucusu, webhook, T
 
 ## Ne işe yarar?
 
-| Özellik | Kısaca |
-|---|---|
-| 🛠️ **Araç kaydı** | `@tool("hava.durum", "...")` — tip ipuçlarından JSON şeması, sync/async fonksiyon. |
-| 🔌 **Plugin yükleyici** | `plugins/*.py` açılışta yüklenir; bozuk plugin uygulamayı çökertmez, manifestte görünür. |
-| 🌉 **HTTP köprüsü** | `/health`, `/bridge/manifest`, `/bridge/call/{ad}`, `/bridge/events`, `/hook/{ad}` — Bearer token, sabit zamanlı karşılaştırma, hız sınırı, gövde sınırı. |
-| 🤖 **MCP sunucusu** | `POST /mcp` (Streamable HTTP, JSON-RPC 2.0): Claude ve diğer MCP istemcileri araçlarını doğrudan görür. |
-| ✅ **Onay akışı** | `confirm=True` araçlar önce önizleme + tek kullanımlık `confirm_id`, sonra çalışır. MCP'de her zaman iki adım. |
-| 📣 **Olaylar** | `emit("order.opened", data)` → bellek günlüğü + imzalı webhook (5 deneme, üstel geri çekilme). |
-| 🔗 **Köprü istemcisi** | `Bridges.from_env()` ile başka stack'lerin araçlarını çağır; aynı süreçte `local`. |
-| 💬 **Telegram** | Uzun polling, izin listesi, `@command`, otomatik `/help` `/id`, düğmeli onay — telegram kütüphanesi gerekmez. |
-| 🩺 **CLI** | `python -m stack_kit tools \| call \| doctor \| new-plugin` — `doctor` sır sızdırmaz. |
+Kitin amacı bir **şema** sunmaktır: projeyi analiz edip ortak bir stack biçimine uydurmak. Kanal, bot ya da bildirim gibi şeyler her projede olmaz; çekirdekte yalnız her projeye uyan parçalar vardır.
 
-Bağımlılıklar yalnız **fastapi, uvicorn, httpx, pydantic>=2**. Yönetim paneli isteğe bağlıdır: ayrı paket **komuta-stack-ui** (`stack_ui`).
+| Çekirdek | Kısaca |
+|---|---|
+| **Araç kaydı** | `@tool("hava.durum", "...")`: tip ipuçlarından JSON şeması, sync/async fonksiyon. |
+| **Plugin yükleyici** | `plugins/*.py` açılışta yüklenir; bozuk plugin uygulamayı çökertmez, manifestte görünür. |
+| **HTTP köprüsü** | `/health`, `/bridge/manifest`, `/bridge/call/{ad}`, `/bridge/events`: Bearer token, sabit zamanlı karşılaştırma, hız sınırı, gövde sınırı. |
+| **MCP sunucusu** | `POST /mcp` (Streamable HTTP, JSON-RPC 2.0): Claude ve diğer MCP istemcileri araçlarını doğrudan görür. |
+| **Onay akışı** | `confirm=True` araçlar önce önizleme + tek kullanımlık `confirm_id`, sonra çalışır. MCP'de her zaman iki adım. |
+| **Köprü istemcisi** | `Bridges.from_env()` ile başka stack'lerin araçlarını çağır; aynı süreçte `local`. |
+| **Köprü kapısı** | `/bridge`, `/mcp`, `/hook` ayrı ayrı açılıp kapanır; kapalı yüzey 404 döner. |
+| **CLI** | `python -m stack_kit tools \| call \| doctor \| new-plugin \| gate`: `doctor` sır sızdırmaz. |
+
+Bağımlılıklar yalnız **fastapi, uvicorn, httpx, pydantic>=2**. Yönetim paneli isteğe bağlıdır: ayrı paket **komuta-stack-ui** (`stack_ui`). Olay/webhook ve sohbet kanalı gibi her projede gerekmeyen parçalar [isteğe bağlı modüller](#isteğe-bağlı-modüller) altındadır.
 
 ## Mimari
 
@@ -62,35 +63,25 @@ Bağımlılıklar yalnız **fastapi, uvicorn, httpx, pydantic>=2**. Yönetim pan
 flowchart LR
     subgraph Dış dünya
         CL[Claude / MCP istemcisi]
-        N8N[n8n / otomasyon]
-        TV[TradingView / webhook kaynağı]
-        TG[Telegram]
-        RX[Webhook alıcıları]
+        AUTO[n8n / otomasyon / başka servis]
     end
 
     subgraph Stack servisi
         direction TB
         APP[create_app<br/>FastAPI]
-        REG[(Stack<br/>araçlar · hook'lar · komutlar)]
+        REG[(Stack<br/>araçlar · hook'lar)]
         PL[plugins/*.py]
         CF[ConfirmStore<br/>tek kullanımlık confirm_id]
-        EV[EventLog + WebhookDispatcher]
-        BOT[TelegramBot<br/>uzun polling]
         BR[Bridges istemcisi]
     end
 
-    OTHER[Başka bir stack<br/>aynı protokol v1]
+    OTHER[Başka bir Komuta stack'i<br/>aynı protokol v1]
 
     CL -- "POST /mcp" --> APP
-    N8N -- "POST /bridge/call/{ad}" --> APP
-    TV -- "POST /hook/{ad}" --> APP
-    TG <-- "getUpdates / sendMessage" --> BOT
-    PL -- "@tool @hook @command" --> REG
+    AUTO -- "POST /bridge/call/{ad}" --> APP
+    PL -- "@tool" --> REG
     APP --> REG
-    BOT --> REG
     REG --> CF
-    REG -- "emit()" --> EV
-    EV -- "imzalı POST" --> RX
     BR -- "Bearer" --> OTHER
     REG -. "local" .- BR
 ```
@@ -161,6 +152,14 @@ Bu kadar. `hava.donustur` artık şuralarda:
 - Başka stack: `await Bridges.from_env().call("hava.donustur", {"celsius": 21})`
 - Manifest: `GET /bridge/manifest` (şema: `{"celsius": {"type": "number"}}`, zorunlu)
 
+## Mevcut projeyi stack'e çevir
+
+Kitin asıl işi, projeyi olduğu gibi bırakıp ona ortak bir yüz vermektir: işlevlerini `@tool` olarak sarar, Dockerfile, `/health`, ortam/sır ayrımı ve `komuta.yaml` ile Komuta'ya hazır hâle getirirsin.
+
+- **Dönüştürücü:** `komuta-stack-spec` reposundaki `convert-project-to-stack` becerisi projeyi analiz edip bu adımları sırayla yürütür; `new-stack-from-template` şablondan sıfırdan başlatır.
+- **Örnek:** kit ile yazılmış, km-ai'ye köprüyle bağlanan küçük bir stack (`km-ai` reposunda `examples/ornek-stack/`).
+- Projeye hangi alandan olursa olsun yalnız çekirdek gerekir; kanal ve webhook gibi parçaları ihtiyacı olan ekler.
+
 ## Plugin yaz
 
 Stack'i fork'la, `plugins/` klasörüne bir `.py` dosyası koy, yeniden başlat. Şablonla:
@@ -179,48 +178,31 @@ Kurallar:
 
 ## Onay akışı
 
-Para hareketi yapan ya da geri alınamaz her araç `confirm=True` olmalı:
+Geri alınamaz ya da para hareketi yapan her araç `confirm=True` olmalı:
 
 ```mermaid
 sequenceDiagram
-    participant C as Çağıran (HTTP/MCP/Telegram)
+    participant C as Çağıran (HTTP/MCP)
     participant S as Stack
-    C->>S: call mt5.buy {symbol, lot}
+    C->>S: call siparis.iptal {siparis_no}
     S-->>C: needs_confirmation, preview, confirm_id (120 sn, tek kullanım)
     Note over C: İnsan önizlemeyi görür ve onaylar
-    C->>S: call mt5.buy {aynı argümanlar} + confirm_id
+    C->>S: call siparis.iptal {aynı argümanlar} + confirm_id
     S-->>C: ok, result
 ```
 
 - `confirm_id` araç adı + argüman özetine bağlıdır: argüman değişirse reddedilir. Süresi dolmuş, kullanılmış ya da yanlış denenmiş kimlik reddedilir.
 - HTTP'de yetkili otomasyon `"confirmed": true` ile tek adımda çalıştırabilir; `scope` değeri `trade`/`admin` olan onaylı araçlarda bu kısayol varsayılan **kapalıdır** (iki adım zorunlu); yalnız `BRIDGE_ALLOW_ONESTEP_CONFIRM=1` ile açılır. `read` kapsamlı onaylı araçlarda eskisi gibi çalışır. `BRIDGE_REQUIRE_CONFIRM_ROUNDTRIP=true` bu kısayolu kapatır.
 - **MCP'de kısayol yoktur**; AI her zaman iki adım yapmak zorundadır.
-- Telegram'da `ctx.run_tool(...)` önizlemeyi **Onayla / İptal** düğmeleriyle gösterir.
-
-## Webhook giriş / çıkış
-
-```python
-from stack_kit import emit, hook
-
-@hook("tv", body_secret_field="secret")     # TradingView: gizli anahtar gövdede
-def tv(req):
-    data = req.json()
-    emit("signal.received", data)            # WEBHOOKS_OUT'a imzalı POST
-    return {"accepted": True}
-```
-
-- Giriş kimliği: `X-Signature: sha256=<hmac(HOOK_SECRET, gövde)>`, Bearer token, başka stack'in imzası veya (yalnız izin verilen hook'ta) gövdedeki gizli alan.
-- Çıkış: `X-Stack-Event`, `X-Stack-Timestamp`, `X-Stack-Signature: sha256=<hmac(secret, timestamp + "." + gövde)>`. Alıcı tarafta `verify_signature(...)` ya da [bağımsız Python/Node kodu](docs/RECIPES.md#5-giden-webhook-imzasını-doğrulama).
+- İsteğe bağlı kanal modülünde `ctx.run_tool(...)` önizlemeyi kullanıcıya gösterip onay ister.
 
 ## Stack'leri birbirine bağla
 
 ```bash
-BRIDGES='mt5=http://mt5-trader:8080|<mt5 token>,ai=local'
+BRIDGES='siparis=http://siparis-stack:8080|<siparis token>,ai=local'
 # Komuta'da (env interpolasyonu yok) parçalı biçim; BRIDGES ile birleşir, aynı adda bu kazanır:
-BRIDGE_MT5_URL=http://mt5-trader:8080
-BRIDGE_MT5_TOKEN=<mt5 token>
-WEBHOOKS_OUT_URL=https://n8n.example/webhook/stack
-WEBHOOKS_OUT_SECRET=<secret>                 # çoklu hedef: _2 ... _9
+BRIDGE_SIPARIS_URL=http://siparis-stack:8080
+BRIDGE_SIPARIS_TOKEN=<siparis token>
 ```
 
 ```python
@@ -228,28 +210,10 @@ from stack_kit import Bridges
 
 bridges = Bridges.from_env()
 print(await bridges.tools())                       # tüm köprülerin araçları
-r = await bridges.call("mt5.price", {"symbol": "XAUUSD"})
+r = await bridges.call("siparis.durum", {"no": "1042"})
 ```
 
 Uzak manifest 60 sn önbelleklenir; iki köprü aynı araç adını sunarsa açık bir `name_conflict` hatası alırsın.
-
-## Telegram
-
-```python
-from stack_kit import get_stack
-from stack_kit.telegram import TelegramBot, command
-
-@command("fiyat", help="Fiyat sorgula: /fiyat XAUUSD")
-async def fiyat(ctx):
-    r = await ctx.run_tool("mt5.price", {"symbol": ctx.args[0]})
-    return str(r.get("result"))
-
-bot = TelegramBot()                        # TELEGRAM_BOT_TOKEN, ALLOWED_CHAT_IDS
-get_stack().background(bot.run)            # HTTP köprüsüyle aynı süreçte
-get_stack().on_shutdown(bot.aclose)
-```
-
-`ALLOWED_CHAT_IDS` boşsa bot yalnız `/id` ve `/start`'a yanıt verir: chat kimliğini öğren, ekle. Ağ kopması, 409 ve 429 durumlarında bekleyip devam eder; token hiçbir log'a yazılmaz.
 
 ## Köprü kapısı
 
@@ -275,37 +239,78 @@ Ayrıntı: [API.md §8b](docs/API.md#8b-köprü-kapısı-bridgegate).
 
 ## Ayarlar
 
-Tam tablo: [API.md §13](docs/API.md#13-ortam-değişkenleri). En önemlileri:
+Tam tablo: [API.md §13](docs/API.md#13-ortam-değişkenleri). Çekirdeğin en önemlileri:
 
 | Değişken | Varsayılan | Not |
 |---|---|---|
 | `BRIDGE_TOKEN` | üretilir | Tüm korumalı uçlar. |
 | `BRIDGE_REQUIRE_CONFIRM_ROUNDTRIP` | `false` | HTTP `confirmed:true` kısayolunu kapatır. |
-| `HOOK_SECRET` | — | Gelen webhook HMAC. |
-| `WEBHOOKS_OUT` / `WEBHOOKS_OUT_URL[_N]` + `_SECRET[_N]` | — | Olay hedefleri. |
 | `BRIDGES` / `BRIDGE_<AD>_URL` + `_TOKEN` | — | Diğer stack'ler. |
 | `PLUGINS_DIR` | `plugins` | |
 | `HTTP_HOST` / `HTTP_PORT` | `0.0.0.0` / `8080` | |
-| `TELEGRAM_BOT_TOKEN` / `ALLOWED_CHAT_IDS` | — | |
+
+İsteğe bağlı modüllerin ayarları (`HOOK_SECRET`, `WEBHOOKS_OUT*`, `TELEGRAM_BOT_TOKEN`, `ALLOWED_CHAT_IDS`) ilgili bölümde.
 
 `run()` açılışta `.env` dosyasını (varsa) okur; ortamda olan değer kazanır. Örnek: [.env.example](.env.example).
+
+## İsteğe bağlı modüller
+
+Aşağıdakiler çekirdeğin parçası değildir; her projede gerekmez. Kit bunları hazır bir şema olarak taşır, ihtiyacı olan stack'e eklenir.
+
+### Olaylar ve webhook
+
+Bir stack dışarıya olay bildirecekse ya da dışarıdan webhook alacaksa:
+
+```python
+from stack_kit import emit, hook
+
+@hook("tv", body_secret_field="secret")     # gizli anahtar gövdede gelen kaynaklar için
+def tv(req):
+    data = req.json()
+    emit("signal.received", data)            # WEBHOOKS_OUT'a imzalı POST
+    return {"accepted": True}
+```
+
+- Giriş kimliği: `X-Signature: sha256=<hmac(HOOK_SECRET, gövde)>`, Bearer token, başka stack'in imzası veya (yalnız izin verilen hook'ta) gövdedeki gizli alan.
+- Çıkış: `X-Stack-Event`, `X-Stack-Timestamp`, `X-Stack-Signature: sha256=<hmac(secret, timestamp + "." + gövde)>`. Alıcı tarafta `verify_signature(...)` ya da [bağımsız Python/Node kodu](docs/RECIPES.md#5-giden-webhook-imzasını-doğrulama).
+- Ayarlar: `HOOK_SECRET` (gelen HMAC), `WEBHOOKS_OUT` / `WEBHOOKS_OUT_URL[_N]` + `_SECRET[_N]` (çoklu hedef `_2` ... `_9`; 5 deneme, üstel geri çekilme).
+
+### Kanal modülü (sohbet kanalı gerektiren stack'ler için)
+
+Bazı stack'lerin kullanıcıyla bir sohbet kanalından konuşması gerekir. Kit bunun için hazır bir kanal uygulaması taşır: **Telegram** (`stack_kit.telegram`). Telegram bir örnektir, kit'in kendisi kanala bağlı değildir: aynı kalıp başka kanallar için de geçerlidir (km-ai'de WhatsApp, Microsoft Teams, Slack ve e-posta kanalları aynı mantıkla yazılmıştır). Uzun polling, izin listesi, `@command`, otomatik `/help` `/id`, düğmeli onay sağlar; telegram kütüphanesi gerekmez.
+
+```python
+from stack_kit import get_stack
+from stack_kit.telegram import TelegramBot, command
+
+@command("durum", help="Durum sorgula: /durum 1042")
+async def durum(ctx):
+    r = await ctx.run_tool("siparis.durum", {"no": ctx.args[0]})
+    return str(r.get("result"))
+
+bot = TelegramBot()                        # TELEGRAM_BOT_TOKEN, ALLOWED_CHAT_IDS
+get_stack().background(bot.run)            # HTTP köprüsüyle aynı süreçte
+get_stack().on_shutdown(bot.aclose)
+```
+
+`ALLOWED_CHAT_IDS` boşsa bot yalnız `/id` ve `/start`'a yanıt verir: chat kimliğini öğren, ekle. Ağ kopması, 409 ve 429 durumlarında bekleyip devam eder; token hiçbir log'a yazılmaz. Komutlar `stack.commands` kayıt defterindedir; kanal-bağımsız çalıştırıcı için km-ai'deki `ai_bot/commands.py` bir örnektir.
 
 ## Stack reposuna ekleme (vendor)
 
 Komuta build'i yalnız stack reposunun içeriğini görür; bu yüzden kit her stack'e kopyalanır:
 
 ```bash
-scripts/sync-kit.sh ../mt5-trader            # ../mt5-trader/stack_kit/ güncellenir
-scripts/sync-kit.sh ../mt5-trader --skills   # + skills-shared/* → ../mt5-trader/.claude/skills/
+scripts/sync-kit.sh ../siparis-stack            # ../siparis-stack/stack_kit/ güncellenir
+scripts/sync-kit.sh ../siparis-stack --skills   # + skills-shared/* → ../siparis-stack/.claude/skills/
 ```
 
 Vendor edilen klasörde `VENDORED.txt` bulunur; orada değişiklik yapma, kit'i değiştirip yeniden kopyala.
 
 ## Geliştirici beceri paketi (Claude Code)
 
-- `.claude/skills/` — bu repo için: `extend-kit`, `new-plugin`, `add-tool`, `add-hook`, `add-bridge`, `emit-event`, `add-mcp-client`.
-- `skills-shared/` — stack repolarına kopyalanan ortak şablonlar: `add-tool`, `add-hook`, `add-bridge`, `emit-event`, `add-mcp-client`, `deploy-to-komuta`, `validate-stack`.
-- [CLAUDE.md](CLAUDE.md) / [AGENTS.md](AGENTS.md) — repo haritası, komutlar, asla-yapma listesi.
+- `.claude/skills/`: bu repo için `extend-kit`, `new-plugin`, `add-tool`, `add-hook`, `add-bridge`, `emit-event`, `add-mcp-client`.
+- `skills-shared/`: stack repolarına kopyalanan ortak şablonlar: `add-tool`, `add-hook`, `add-bridge`, `emit-event`, `add-mcp-client`, `deploy-to-komuta`, `validate-stack`.
+- [CLAUDE.md](CLAUDE.md) / [AGENTS.md](AGENTS.md): repo haritası, komutlar, asla-yapma listesi.
 
 ## Test
 
@@ -313,7 +318,7 @@ Vendor edilen klasörde `VENDORED.txt` bulunur; orada değişiklik yapma, kit'i 
 scripts/check.sh                 # .venv yoksa kurar, kurulumu yapar, pytest çalıştırır
 ```
 
-Kapsam: şema üretimi, plugin yükleme ve bozuk plugin, kimlik (yok/yanlış/doğru) ve hız sınırı, onay akışı (süre dolumu, yeniden kullanım, farklı argüman), MCP el sıkışma + toplu istek + hata kodları, hook HMAC, emit → imzalı webhook + yeniden deneme, Bridges (uzak ASGI + yerel + parçalı ortam), Telegram (sahte API), CLI `doctor`'ın sır sızdırmaması.
+Kapsam: şema üretimi, plugin yükleme ve bozuk plugin, kimlik (yok/yanlış/doğru) ve hız sınırı, onay akışı (süre dolumu, yeniden kullanım, farklı argüman), MCP el sıkışma + toplu istek + hata kodları, Bridges (uzak ASGI + yerel + parçalı ortam), CLI `doctor`'ın sır sızdırmaması; isteğe bağlı modüllerde hook HMAC, emit → imzalı webhook + yeniden deneme ve Telegram (sahte API).
 
 ## SSS
 
@@ -327,6 +332,11 @@ Token verilmezse her açılışta yenisi üretilir ve log'a bir kez yazılır. K
 `confirm=True` araçlarda hayır: MCP'de ilk çağrı yalnız önizleme döner; çalıştırmak için tek kullanımlık `_confirm_id` ile ikinci bir çağrı gerekir ve bu kimlik argümanlara bağlıdır. İstemcinin bu adımı senin onayınla yapması beklenir.
 </details>
 
+<details><summary><b>Projemin Telegram ya da başka bir kanalla işi yok, kit gene uyar mı?</b></summary>
+
+Evet. Çekirdek (araç kaydı, plugin, köprü, MCP, onay akışı) kanaldan bağımsızdır; kanal ve webhook [isteğe bağlı modüllerdir](#isteğe-bağlı-modüller), kullanmazsan koda girmez ve ayar istemez.
+</details>
+
 <details><summary><b>Senkron fonksiyon yazabilir miyim?</b></summary>
 
 Evet. Senkron araçlar iş parçacığı havuzunda çalışır, sunucuyu bloklamaz. Paylaşılan kaynakları (SQLite bağlantısı gibi) buna göre koru.
@@ -337,7 +347,7 @@ Evet. Senkron araçlar iş parçacığı havuzunda çalışır, sunucuyu bloklam
 Uygulama açılır, diğer plugin'ler çalışır. Hata log'a ve `GET /bridge/manifest` yanıtındaki `plugin_errors` listesine yazılır; `python -m stack_kit doctor` da gösterir.
 </details>
 
-<details><summary><b>Neden <code>BRIDGE_MT5_URL</code> + <code>BRIDGE_MT5_TOKEN</code> gibi parçalı değişkenler var?</b></summary>
+<details><summary><b>Neden <code>BRIDGE_SIPARIS_URL</code> + <code>BRIDGE_SIPARIS_TOKEN</code> gibi parçalı değişkenler var?</b></summary>
 
 Komuta ortam değerlerini birleştirmez: servis adresi `valueFrom.service`'ten, token `valueFrom.secret`'tan gelir. `ad=url|token` tek değişkende üretilemediği için kit iki parçayı kendisi birleştirir.
 </details>
@@ -347,9 +357,9 @@ Komuta ortam değerlerini birleştirmez: servis adresi `valueFrom.service`'ten, 
 Onay kimlikleri ve olay tamponu bellektedir, replikalar arasında paylaşılmaz. Onay akışı kullanan stack'leri tek replika çalıştır.
 </details>
 
-<details><summary><b>TradingView başlık gönderemiyor, nasıl doğrulanıyor?</b></summary>
+<details><summary><b>Gövdeye gizli alan koyan bir webhook kaynağı başlık gönderemiyorsa nasıl doğrulanıyor?</b></summary>
 
-Hook'u `@hook("tv", body_secret_field="secret")` ile aç; gövdedeki `secret` alanı `HOOK_SECRET` ile sabit zamanlı karşılaştırılır ve işleyiciden önce silinir. Ayrıntı: [Tarifler §2](docs/RECIPES.md#2-tradingview-alarmını-almak).
+Hook'u `@hook("tv", body_secret_field="secret")` ile aç; gövdedeki `secret` alanı `HOOK_SECRET` ile sabit zamanlı karşılaştırılır ve işleyiciden önce silinir. Ayrıntı: [Tarifler §2](docs/RECIPES.md#2-tradingview-alarmını-almak) (isteğe bağlı webhook modülü).
 </details>
 
 ## Lisans
