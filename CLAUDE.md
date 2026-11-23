@@ -8,7 +8,8 @@ Komuta stack'lerinin ortak geliştirici kiti ve köprü kütüphanesi (`stack_ki
   - `registry.py` `Stack`, `@tool`/`@hook`/`emit`, çağrı + onay akışı · `confirm.py` tek kullanımlık `confirm_id`
   - `app.py` `create_app`/`run`/`BridgeConfig` (HTTP uçları, kimlik, hız ve gövde sınırı)
   - `mcp.py` `/mcp` JSON-RPC · `bridges.py` `Bridges` istemcisi · İSTEĞE BAĞLI: `events.py` olay tamponu, giden webhook, imzalar
-  - İSTEĞE BAĞLI kanal modülü: `telegram.py` uzun polling bot (örnek kanal uygulaması; çekirdek onu import etmez) · `settings.py` env/.env · `redact.py` sır maskeleme · `cli.py` CLI
+  - `settings.py` env/.env · `redact.py` sır maskeleme · `cli.py` CLI
+  - İSTEĞE BAĞLI kanal modülü: `telegram.py` uzun polling bot (örnek kanal uygulaması; çekirdek onu import etmez)
   - `gate.py` köprü kapısı (`BridgeGate`: /bridge, /mcp, /hook aç/kapat, kapı token'ı)
 - `tests/` pytest (dış HTTP her zaman `httpx.MockTransport`/`ASGITransport`)
 - `docs/` API, PROTOCOL, SECURITY, RECIPES (yönetim paneli ayrı repo: `../stack-ui`, `komuta-stack-ui`) · `examples/` çalışır örnekler
