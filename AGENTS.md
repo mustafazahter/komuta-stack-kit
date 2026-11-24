@@ -1,6 +1,6 @@
 # AGENTS.md — komuta-stack-kit
 
-Instructions for coding agents (Codex, Claude Code, Cursor, ...). Turkish details: [CLAUDE.md](CLAUDE.md).
+Instructions for coding agents (Codex, Claude Code, Cursor, ...). Claude Code specifics: [CLAUDE.md](CLAUDE.md).
 
 ## What this is
 
@@ -20,7 +20,7 @@ Instructions for coding agents (Codex, Claude Code, Cursor, ...). Turkish detail
 | `stack_kit/gate.py` | `BridgeGate`: switch /bridge, /mcp, /hook on/off (closed = 404), panel/CLI token |
 | `stack_kit/cli.py` | `python -m stack_kit tools|call|doctor|new-plugin` |
 | `tests/` | pytest suite |
-| `docs/` | API, PROTOCOL, SECURITY, RECIPES |
+| `docs/` | API, PROTOCOL, SECURITY, RECIPES (English; Turkish copies in `docs/tr/`) |
 | `.claude/skills/`, `skills-shared/` | Claude Code skills for this repo / templates for stack repos |
 
 ## Commands (verified)
@@ -37,7 +37,7 @@ scripts/sync-kit.sh ../mt5-trader --skills                              # vendor
 
 - Runtime dependencies are fixed: fastapi, uvicorn, httpx, pydantic>=2. Do not add more.
 - Every change needs tests; external HTTP is mocked (`httpx.MockTransport`, `httpx.ASGITransport`).
-- Keep `docs/API.md` in sync with the public API; record ambiguous protocol decisions in its §14.
+- Keep `docs/API.md` in sync with the public API; record ambiguous protocol decisions in its §14. English is primary (`README.md`, `docs/`); when you change an English doc, update its Turkish copy (`README.tr.md`, `docs/tr/`) too.
 - Only document commands you actually ran.
 
 ## Never

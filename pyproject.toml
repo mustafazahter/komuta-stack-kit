@@ -6,7 +6,7 @@ build-backend = "setuptools.build_meta"
 name = "komuta-stack-kit"
 version = "1.0.0"
 description = "Shared bridge library for Komuta stacks: tools, plugins, HTTP bridge, MCP, webhooks, Telegram."
-readme = "README.en.md"
+readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.12"
 dependencies = [

@@ -3,24 +3,24 @@ name: extend-kit
 description: Add or change a feature in stack_kit itself (registry, HTTP bridge, MCP, webhooks, Bridges, Telegram, CLI) with tests, docs and a vendor sync to stack repos. Use when the change belongs in the shared kit, not in one stack's plugins.
 ---
 
-# Kit'e özellik ekle
+# Add a feature to the kit
 
-1. Sözleşmeyi oku: `../docs/superpowers/specs/2026-11-19-komuta-stack-design.md` §7. Protokolü bozan değişiklik yapma; ek alan uyumludur, alan kaldırmak/anlam değiştirmek değildir.
-2. Kodu `stack_kit/` içinde ilgili modüle yaz:
-   - araç/stack/onay: `registry.py`, `confirm.py` · HTTP: `app.py` · MCP: `mcp.py`
-   - olay/webhook/imza: `events.py` · köprü istemcisi: `bridges.py` · Telegram: `telegram.py`
-   - ortam/sır: `settings.py`, `redact.py` · CLI: `cli.py`
-   Yeni bağımlılık ekleme (yalnız fastapi, uvicorn, httpx, pydantic). Genel ad eklediysen `stack_kit/__init__.py` `__all__`'a ekle.
-3. Test yaz (`tests/test_*.py`). Async test: `@pytest.mark.anyio`. HTTP: `fastapi.testclient.TestClient(create_app(stack, config=BridgeConfig(token=...), load_plugins=False))`. Dış HTTP: `httpx.MockTransport`.
-4. Çalıştır:
+1. Read the contract: `../docs/superpowers/specs/2026-11-19-komuta-stack-design.md` §7. Make no change that breaks the protocol; an added field is compatible, removing a field or changing its meaning is not.
+2. Write the code in the matching module under `stack_kit/`:
+   - tool/stack/confirmation: `registry.py`, `confirm.py` · HTTP: `app.py` · MCP: `mcp.py`
+   - event/webhook/signature: `events.py` · bridge client: `bridges.py` · Telegram: `telegram.py`
+   - env/secret: `settings.py`, `redact.py` · CLI: `cli.py`
+   Do not add a new dependency (only fastapi, uvicorn, httpx, pydantic). If you added a public name, add it to `__all__` in `stack_kit/__init__.py`.
+3. Write a test (`tests/test_*.py`). Async test: `@pytest.mark.anyio`. HTTP: `fastapi.testclient.TestClient(create_app(stack, config=BridgeConfig(token=...), load_plugins=False))`. External HTTP: `httpx.MockTransport`.
+4. Run:
    ```bash
    scripts/check.sh
    ```
-5. Belgeleri güncelle: `docs/API.md` (her parametre; belirsiz kararı §14'e yaz), protokol değiştiyse `docs/PROTOCOL.md`, güvenlik etkisi varsa `docs/SECURITY.md`. README'ye yalnız çalıştırıp doğruladığın komutu yaz.
-6. Stack repolarına dağıt (her biri için):
+5. Update the docs: `docs/API.md` (every parameter; record an ambiguous decision in §14), `docs/PROTOCOL.md` if the protocol changed, `docs/SECURITY.md` if there is a security impact. Update the Turkish copies in `docs/tr/` and `README.tr.md` too. In the README write only commands you ran and verified.
+6. Distribute to the stack repos (for each one):
    ```bash
    scripts/sync-kit.sh ../mt5-trader
    ```
-   Sonra o repoda testleri çalıştır.
+   Then run the tests in that repo.
 
-Asla: token/secret'ı log, hata mesajı veya manifestte gösterme; `confirm` akışını gevşetme; MCP'ye tek adımlı onay ekleme.
+Never: show a token/secret in logs, error messages or the manifest; loosen the `confirm` flow; add single-step confirmation to MCP.

@@ -1,39 +1,41 @@
-# Tarifler
+English · [Türkçe](tr/RECIPES.md)
 
-Her tarifin altında "doğrulandı" notu varsa komutlar bu makinede çalıştırıldı. "Bu makinede doğrulanmadı" yazan yerler (Claude Desktop, n8n arayüzü) ilgili program burada olmadığı için denenemedi; biçim ilgili aracın belgelerine göredir.
+# Recipes
 
-Örneklerdeki değişkenler:
+If a recipe carries a "verified" note, the commands were run on this machine. Places that say "not verified on this machine" (Claude Desktop, the n8n UI) could not be tried because that program is not installed here; the format follows the documentation of the tool in question.
+
+Variables used in the examples:
 
 ```bash
 T=dev-token-change-me-0123456789          # BRIDGE_TOKEN
-U=http://127.0.0.1:18765                   # stack adresi
+U=http://127.0.0.1:18765                   # stack address
 ```
 
-İçindekiler
+Contents
 
-1. [n8n'den bir aracı çağırmak](#1-n8nden-bir-aracı-çağırmak)
-2. [TradingView alarmını almak](#2-tradingview-alarmını-almak)
-3. [Claude Desktop / Claude Code'a `/mcp` eklemek](#3-claude-desktop--claude-codea-mcp-eklemek)
-4. [Olayları dışarı itmek (`WEBHOOKS_OUT`)](#4-olayları-dışarı-itmek-webhooks_out)
-5. [Giden webhook imzasını doğrulamak](#5-giden-webhook-imzasını-doğrulama)
-6. [İki stack'i köprülemek (`BRIDGES` / `BRIDGE_<AD>_URL`)](#6-iki-stacki-köprülemek)
-7. [Olayları yoklayarak okumak](#7-olayları-yoklayarak-okumak)
-8. [Telegram komutu + düğmeli onay](#8-telegram-komutu--düğmeli-onay)
+1. [Call a tool from n8n](#1-call-a-tool-from-n8n)
+2. [Receive a TradingView alert](#2-receive-a-tradingview-alert)
+3. [Add `/mcp` to Claude Desktop / Claude Code](#3-add-mcp-to-claude-desktop--claude-code)
+4. [Push events out (`WEBHOOKS_OUT`)](#4-push-events-out-webhooks_out)
+5. [Verify an outgoing webhook signature](#5-verify-an-outgoing-webhook-signature)
+6. [Bridge two stacks (`BRIDGES` / `BRIDGE_<NAME>_URL`)](#6-bridge-two-stacks)
+7. [Read events by polling](#7-read-events-by-polling)
+8. [Telegram command + button confirmation](#8-telegram-command--button-confirmation)
 
 ---
 
-## 1. n8n'den bir aracı çağırmak
+## 1. Call a tool from n8n
 
-n8n **HTTP Request** düğümü (bu makinede doğrulanmadı; düğüm ayarları):
+n8n **HTTP Request** node (not verified on this machine; node settings):
 
-| Alan | Değer |
+| Field | Value |
 |---|---|
 | Method | `POST` |
-| URL | `https://<stack-adresi>/bridge/call/hello.greet` |
+| URL | `https://<stack-address>/bridge/call/hello.greet` |
 | Authentication | Generic Credential → Header Auth: Name `Authorization`, Value `Bearer <BRIDGE_TOKEN>` |
 | Send Body | JSON: `{"args": {"name": "{{ $json.name }}"}}` |
 
-Aynı isteğin ham hali (doğrulandı):
+The raw form of the same request (verified):
 
 ```bash
 curl -s -X POST $U/bridge/call/hello.greet -H "Authorization: Bearer $T" \
@@ -41,26 +43,26 @@ curl -s -X POST $U/bridge/call/hello.greet -H "Authorization: Bearer $T" \
 # {"ok":true,"result":{"text":"Merhaba Ada."}}
 ```
 
-Para hareketi yapan (`confirm=True`) bir aracı n8n'den çalıştırmanın iki yolu var:
+There are two ways to run a money-moving (`confirm=True`) tool from n8n:
 
-- **İki adım (önerilen):** ilk yanıttaki `confirm_id`'yi bir onay adımından (ör. Telegram/Slack onayı) sonra aynı argümanlarla geri gönderin.
-- **Tek adım:** gövdeye `"confirmed": true` ekleyin (`scope` değeri `trade`/`admin` olan onaylı araçlarda bu kısayol varsayılan **kapalıdır** (iki adım zorunlu); yalnız `BRIDGE_ALLOW_ONESTEP_CONFIRM=1` ile açılır. `read` kapsamlı onaylı araçlarda eskisi gibi çalışır.). Bunu yalnız akışın kendisi zaten bir onay içeriyorsa yapın. Sunucuda `BRIDGE_REQUIRE_CONFIRM_ROUNDTRIP=true` ise bu kısayol çalışmaz.
+- **Two steps (recommended):** after an approval step (e.g. a Telegram/Slack approval), send the `confirm_id` from the first response back with the same arguments.
+- **One step:** add `"confirmed": true` to the body (for confirmed tools with scope `trade`/`admin` this shortcut is **off** by default (two steps are mandatory); it opens only with `BRIDGE_ALLOW_ONESTEP_CONFIRM=1`. Confirmed tools with scope `read` work as before.). Do this only if the flow itself already contains an approval. If the server has `BRIDGE_REQUIRE_CONFIRM_ROUNDTRIP=true` this shortcut does not work.
 
-## 2. TradingView alarmını almak
+## 2. Receive a TradingView alert
 
-TradingView HTTP başlığı ayarlayamaz; bu yüzden gizli anahtar JSON gövdenin içinde gelir ve yalnız buna açıkça izin veren hook kabul eder. Hazır plugin: [`examples/plugins/tradingview.py`](../examples/plugins/tradingview.py).
+TradingView cannot set HTTP headers; so the secret comes inside the JSON body and only a hook that explicitly allows it accepts it. Ready-made plugin: [`examples/plugins/tradingview.py`](../examples/plugins/tradingview.py).
 
 ```python
 @hook("tv", body_secret_field="secret")
 def tradingview(req): ...
 ```
 
-TradingView ayarı:
+TradingView settings:
 
-- Webhook URL: `https://<stack-adresi>/hook/tv`
-- Mesaj: `{"secret": "<HOOK_SECRET>", "ticker": "{{ticker}}", "action": "buy", "price": {{close}}}`
+- Webhook URL: `https://<stack-address>/hook/tv`
+- Message: `{"secret": "<HOOK_SECRET>", "ticker": "{{ticker}}", "action": "buy", "price": {{close}}}`
 
-Yerelde deneme (doğrulandı):
+Local trial (verified):
 
 ```bash
 BRIDGE_TOKEN=$T HOOK_SECRET=hook-secret-change-me HTTP_HOST=127.0.0.1 HTTP_PORT=18765 \
@@ -71,53 +73,53 @@ curl -s -X POST $U/hook/tv -H 'Content-Type: application/json' \
 # {"ok":true,"result":{"accepted":true}}
 ```
 
-> Gövdedeki gizli anahtar TLS ile korunur ama TradingView hesabınızda düz metin durur. `HOOK_SECRET`'ı yalnız bu iş için kullanın, `BRIDGE_TOKEN`'dan farklı tutun.
+> The secret in the body is protected by TLS but sits in plain text in your TradingView account. Use `HOOK_SECRET` only for this job and keep it different from `BRIDGE_TOKEN`.
 
-## 3. Claude Desktop / Claude Code'a `/mcp` eklemek
+## 3. Add `/mcp` to Claude Desktop / Claude Code
 
-Sunucu MCP Streamable HTTP konuşur ve `Authorization: Bearer` ister. Elle el sıkışma [PROTOCOL.md](PROTOCOL.md#post-mcp--mcp-streamable-http-json-rpc-20) içinde curl ile doğrulandı. İstemci yapılandırmaları **bu makinede doğrulanmadı** (Claude Desktop/Claude Code burada kurulu değil):
+The server speaks MCP Streamable HTTP and requires `Authorization: Bearer`. The manual handshake was verified with curl in [PROTOCOL.md](PROTOCOL.md#post-mcp--mcp-streamable-http-json-rpc-20). The client configurations are **not verified on this machine** (Claude Desktop/Claude Code are not installed here):
 
-**Claude Code** (HTTP aktarımı ve başlık desteğiyle):
+**Claude Code** (with HTTP transport and header support):
 
 ```bash
-claude mcp add --transport http hello https://<stack-adresi>/mcp --header "Authorization: Bearer <BRIDGE_TOKEN>"
+claude mcp add --transport http hello https://<stack-address>/mcp --header "Authorization: Bearer <BRIDGE_TOKEN>"
 ```
 
-**Claude Desktop** (`claude_desktop_config.json`; uzak sunucuya `mcp-remote` köprüsüyle):
+**Claude Desktop** (`claude_desktop_config.json`; through the `mcp-remote` bridge to a remote server):
 
 ```json
 {
   "mcpServers": {
     "hello": {
       "command": "npx",
-      "args": ["-y", "mcp-remote", "https://<stack-adresi>/mcp", "--header", "Authorization:${AUTH_HEADER}"],
+      "args": ["-y", "mcp-remote", "https://<stack-address>/mcp", "--header", "Authorization:${AUTH_HEADER}"],
       "env": { "AUTH_HEADER": "Bearer <BRIDGE_TOKEN>" }
     }
   }
 }
 ```
 
-Araçlar `hello_greet`, `hello_transfer` adlarıyla görünür. `confirm=True` araçlarda Claude önce önizleme alır; çalıştırmak için sizin onayınızla `_confirm_id` ile ikinci kez çağırır.
+The tools show up as `hello_greet`, `hello_transfer`. For `confirm=True` tools Claude first gets a preview; to run it, it calls a second time with `_confirm_id` and your approval.
 
-## 4. Olayları dışarı itmek (`WEBHOOKS_OUT`)
+## 4. Push events out (`WEBHOOKS_OUT`)
 
 ```python
 from stack_kit import emit
 emit("order.opened", {"ticket": 42, "symbol": "XAUUSD"})
 ```
 
-Hedefleri ortamla verin:
+Provide the targets through the environment:
 
 ```bash
-WEBHOOKS_OUT='https://n8n.example/webhook/stack|whsec-1,https://diger.example/in|whsec-2'
-# Komuta'da (interpolasyon yok) parçalı biçim:
+WEBHOOKS_OUT='https://n8n.example/webhook/stack|whsec-1,https://other.example/in|whsec-2'
+# On Komuta (no interpolation) the split form:
 WEBHOOKS_OUT_URL=https://n8n.example/webhook/stack
-WEBHOOKS_OUT_SECRET=whsec-1          # valueFrom.secret ile
-WEBHOOKS_OUT_URL_2=https://diger.example/in
+WEBHOOKS_OUT_SECRET=whsec-1          # via valueFrom.secret
+WEBHOOKS_OUT_URL_2=https://other.example/in
 WEBHOOKS_OUT_SECRET_2=whsec-2
 ```
 
-Uçtan uca deneme (doğrulandı): standart kütüphaneyle yazılmış alıcı + örnek stack.
+End-to-end trial (verified): a receiver written with the standard library + the example stack.
 
 ```bash
 RECEIVER_SECRET=whsec-change-me .venv/bin/python examples/webhook_receiver.py &
@@ -127,14 +129,14 @@ PLUGINS_DIR=examples/plugins WEBHOOKS_OUT='http://127.0.0.1:9000/events|whsec-ch
 
 curl -s -X POST $U/bridge/call/hello.greet -H "Authorization: Bearer $T" \
   -H 'Content-Type: application/json' -d '{"args":{"name":"Ada"}}'
-# alıcının çıktısı:  verified greeting.sent #1: {'name': 'Ada'}
+# output of the receiver:  verified greeting.sent #1: {'name': 'Ada'}
 ```
 
-## 5. Giden webhook imzasını doğrulama
+## 5. Verify an outgoing webhook signature
 
-İmza: `X-Stack-Signature = "sha256=" + hex(hmac_sha256(secret, X-Stack-Timestamp + "." + ham_gövde))`. **Ham gövdeyi** kullanın (JSON'u ayrıştırıp yeniden yazmak imzayı bozar) ve zaman damgasını kontrol edin (tekrar oynatma).
+Signature: `X-Stack-Signature = "sha256=" + hex(hmac_sha256(secret, X-Stack-Timestamp + "." + raw_body))`. Use the **raw body** (parsing the JSON and writing it back breaks the signature) and check the timestamp (replay).
 
-**Python, stack_kit ile:**
+**Python, with stack_kit:**
 
 ```python
 from stack_kit import verify_signature
@@ -142,9 +144,9 @@ from stack_kit import verify_signature
 ok = verify_signature(secret, raw_body, headers["X-Stack-Timestamp"], headers["X-Stack-Signature"])
 ```
 
-**Python, bağımlılıksız:** [`examples/webhook_receiver.py`](../examples/webhook_receiver.py) içindeki `verify()` (doğrulandı).
+**Python, dependency-free:** `verify()` in [`examples/webhook_receiver.py`](../examples/webhook_receiver.py) (verified).
 
-**Node.js / n8n Code düğümü** (fonksiyon Node 22 ile doğrulandı; n8n içinde ham gövdeye erişim için Webhook düğümünde "Raw Body" seçeneğini açın):
+**Node.js / n8n Code node** (the function was verified with Node 22; to reach the raw body inside n8n turn on the "Raw Body" option in the Webhook node):
 
 ```javascript
 const crypto = require("crypto");
@@ -158,14 +160,14 @@ function verifyStackSignature(secret, rawBody, timestamp, signature, toleranceSe
 }
 ```
 
-## 6. İki stack'i köprülemek
+## 6. Bridge two stacks
 
-Tüketici stack'te:
+On the consuming stack:
 
 ```bash
-# Tek değişken (elle çalıştırırken):
+# Single variable (when running by hand):
 BRIDGES='mt5=http://mt5-trader:8080|<mt5-BRIDGE_TOKEN>'
-# Komuta'da parçalı biçim (BRIDGES ile birleşir, aynı adda parçalı kazanır):
+# On Komuta the split form (merges with BRIDGES, the split form wins on the same name):
 BRIDGE_MT5_URL=http://mt5-trader:8080      # valueFrom.service ... property: url
 BRIDGE_MT5_TOKEN=<mt5-BRIDGE_TOKEN>        # valueFrom.secret
 ```
@@ -177,13 +179,13 @@ bridges = Bridges.from_env()
 tools = await bridges.tools()                       # [{"name": "mt5.buy", ..., "bridge": "mt5"}, ...]
 r = await bridges.call("mt5.buy", {"symbol": "XAUUSD", "lot": 0.01})
 if r.get("needs_confirmation"):
-    # kullanıcıya r["preview"] gösterin; onaylarsa:
+    # show r["preview"] to the user; if approved:
     r = await bridges.call("mt5.buy", {"symbol": "XAUUSD", "lot": 0.01}, confirm_id=r["confirm_id"])
 ```
 
-İki stack'i **tek serviste** birleştirmek için ikisini aynı süreçte yükleyin ve `BRIDGES=mt5=local` (veya `BRIDGE_MT5_URL=local`) verin; çağrılar ağa çıkmaz.
+To combine two stacks **in a single service**, load both in the same process and set `BRIDGES=mt5=local` (or `BRIDGE_MT5_URL=local`); calls never leave the process.
 
-Köprüleri kontrol etmek için (token yazdırmaz, doğrulandı):
+To check the bridges (prints no token, verified):
 
 ```bash
 BRIDGE_MT5_URL=http://mt5-trader:8080 BRIDGE_MT5_TOKEN=xxxxxxxxxxxx .venv/bin/python -m stack_kit doctor
@@ -191,27 +193,27 @@ BRIDGE_MT5_URL=http://mt5-trader:8080 BRIDGE_MT5_TOKEN=xxxxxxxxxxxx .venv/bin/py
 #        - mt5 = http://mt5-trader:8080, token set
 ```
 
-## 7. Olayları yoklayarak okumak
+## 7. Read events by polling
 
-Webhook alamayan bir sistem için (doğrulandı):
+For a system that cannot receive webhooks (verified):
 
 ```bash
 curl -s -H "Authorization: Bearer $T" "$U/bridge/events?since=0&limit=100"
 # {"ok":true,"events":[...],"last_id":2}
-# bir sonraki istekte since=<last_id>
+# on the next request use since=<last_id>
 ```
 
-Tampon bellektedir (varsayılan 500 olay) ve yeniden başlatmada sıfırlanır; kalıcı kayıt gerekiyorsa `WEBHOOKS_OUT` kullanın.
+The buffer lives in memory (500 events by default) and resets on restart; use `WEBHOOKS_OUT` if you need a durable record.
 
-## 8. Telegram komutu + düğmeli onay
+## 8. Telegram command + button confirmation
 
 [`examples/telegram_bot.py`](../examples/telegram_bot.py):
 
 ```python
 @command("sifirla", help="Sayacı sıfırlar: /sifirla <ad>")
 async def sifirla(ctx):
-    result = await ctx.run_tool("tgdemo.reset", {"counter": ctx.args[0]})   # Onayla / İptal düğmeleri
+    result = await ctx.run_tool("tgdemo.reset", {"counter": ctx.args[0]})   # confirm / cancel buttons
     return result["result"] if result["ok"] else f"İşlem yapılmadı: {result['error']['message']}"
 ```
 
-Chat kimliğinizi bilmiyorsanız `ALLOWED_CHAT_IDS`'i boş bırakıp bota `/id` yazın; dönen sayıyı `ALLOWED_CHAT_IDS`'e ekleyin. Telegram API'si testlerde `httpx.MockTransport` ile taklit edilir; gerçek bir botla bu makinede denenmedi.
+If you do not know your chat id, leave `ALLOWED_CHAT_IDS` empty and send `/id` to the bot; add the number it returns to `ALLOWED_CHAT_IDS`. The Telegram API is faked with `httpx.MockTransport` in the tests; it was not tried with a real bot on this machine.

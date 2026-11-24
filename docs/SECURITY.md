@@ -1,62 +1,64 @@
-# Güvenlik
+English · [Türkçe](tr/SECURITY.md)
 
-## Tehdit modeli
+# Security
 
-Bir stack servisi internete açık olabilir (Komuta `network.public: true`) ve para hareketi yapan araçlar taşıyabilir. Varsayımlar:
+## Threat model
 
-- `BRIDGE_TOKEN`'ı bilen her çağıran **tam yetkilidir** (tek token, rol yok). `scope` alanı bilgi amaçlıdır, yetki sınırı değildir.
-- Ağ TLS ile korunur (Komuta alan adı / ters vekil). Düz HTTP'yi yalnız yerel ağda kullanın.
-- AI istemcileri (MCP) hata yapabilir veya istem enjeksiyonuna uğrayabilir; bu yüzden `confirm=True` araçlar MCP'de her zaman insan onayı gerektiren iki adımlıdır.
+A stack service may be exposed to the internet (Komuta `network.public: true`) and may carry money-moving tools. Assumptions:
 
-## Sağlanan korumalar
+- Every caller who knows `BRIDGE_TOKEN` is **fully authorised** (a single token, no roles). The `scope` field is informational, not an authorisation boundary.
+- The network is protected by TLS (Komuta domain / reverse proxy). Use plain HTTP only on a local network.
+- AI clients (MCP) can make mistakes or fall victim to prompt injection; therefore `confirm=True` tools over MCP are always two steps that require human approval.
 
-| Konu | Koruma |
+## Protections provided
+
+| Topic | Protection |
 |---|---|
-| Kimlik | Bearer veya `X-Bridge-Token`; `hmac.compare_digest` ile sabit zamanlı. Yalnız `/health` açık. Sorgu dizesinde token kabul edilmez. |
-| Token yoksa | Rastgele 256 bit token üretilir, log'a **bir kez** yazılır. Her yeniden başlatmada değişir; üretimde `BRIDGE_TOKEN` verin. |
-| Kaba kuvvet | IP başına 60 sn'de 10 kimlik hatası → 60 sn `429` yalnız kimliği doğrulanamayan isteklere; geçerli token/imza her zaman geçer. Köprü/MCP ve hook ayrı sayaç (birinin hataları diğerini kilitlemez). |
-| Gövde boyutu | `/bridge/call` ve `/mcp` 1 MiB, `/hook/*` 256 KiB; önce `Content-Length`, sonra akış sırasında sayılır. |
-| Onay | `confirm_id` araç adı + argüman özetine bağlı, tek kullanımlık (başarısız deneme de yakar), 120 sn. Önizleme sonrası argüman değiştirilemez. MCP'de kısayol yok. Sonsuz/NaN sayılar reddedilir. |
-| Zaman aşımı | `timeout` yanıtı `outcome_unknown: true` taşır: senkron araç arka planda bitebilir. Para hareketi yapan çağrılarda `idempotency_key` kullanın; aynı anahtarla yeniden deneme işlemi ikinci kez yapmaz, gerçek sonucu döner (10 dk, bellekte). |
-| Webhook giriş | HMAC-SHA256 (`X-Signature`), sabit zamanlı; `X-Timestamp` veya stack→stack biçimde ±300 sn zaman damgası. Hook adı kimlik doğrulanmadan açığa çıkmaz (401, 404 değil). İşleyici süre sınırı 10 sn. Kimliksiz aşırı derin JSON 401 alır (500 değil). |
-| Webhook çıkış | Her istek zaman damgası + HMAC ile imzalı; alıcı tekrar oynatmayı reddedebilir. Kuyruk sınırlı. |
-| Hata sızıntısı | Araç/hook istisnaları dışarıya yalnız `internal_error` + genel mesaj olarak döner. `invalid_args` mesajı alan adı ve kuralı içerir, girilen değeri içermez. FastAPI `/docs` ve `/openapi.json` kapalı. |
-| Log | `create_app` ve `TelegramBot` log kayıt fabrikasını sarar: kayıtlı her sır (`BRIDGE_TOKEN`, `HOOK_SECRET`, `WEBHOOKS_OUT` secret'ları, köprü token'ları, `TELEGRAM_BOT_TOKEN`, `secret()` ile okunanlar) mesajlarda ve iz kayıtlarında `***` olur. httpx/httpcore INFO log'ları (Telegram URL'si token içerir) susturulur. |
-| Manifest | Token, secret veya ortam değeri içermez. Plugin hata metinleri de maskelenir. |
-| CLI | `doctor` sırlar için yalnız "set, N chars" yazar; URL'lerde yalnız şema+host+port gösterir (kullanıcı adı/parola/sorgu gizlenir). |
-| Telegram | `ALLOWED_CHAT_IDS` dışındaki sohbetler yalnız `/id` ve `/start` yanıtı alır. Onay düğmesi yalnız onayı isteyen sohbetten, izinli sohbetten ve komutu gönderen **kullanıcıdan** kabul edilir (grupta başkası onaylayamaz). Düzenlenen mesajlar komut çalıştırmaz. |
+| Authentication | Bearer or `X-Bridge-Token`; constant-time via `hmac.compare_digest`. Only `/health` is open. A token in the query string is not accepted. |
+| No token | A random 256-bit token is generated and written to the log **once**. It changes on every restart; set `BRIDGE_TOKEN` in production. |
+| Brute force | 10 authentication failures per IP in 60 s → `429` for 60 s, only for requests whose identity cannot be verified; a valid token/signature always passes. Bridge/MCP and hook have separate counters (failures on one do not lock the other). |
+| Body size | `/bridge/call` and `/mcp` 1 MiB, `/hook/*` 256 KiB; checked first by `Content-Length`, then counted while streaming. |
+| Confirmation | `confirm_id` is bound to the tool name + argument digest, single use (a failed attempt burns it too), 120 s. Arguments cannot be changed after the preview. No shortcut over MCP. Infinite/NaN numbers are refused. |
+| Timeout | A `timeout` response carries `outcome_unknown: true`: a synchronous tool may finish in the background. Use `idempotency_key` on money-moving calls; retrying with the same key does not perform the operation a second time and returns the real result (10 min, in memory). |
+| Webhook inbound | HMAC-SHA256 (`X-Signature`), constant time; a ±300 s timestamp with `X-Timestamp` or in the stack→stack form. The hook name is not revealed without authentication (401, not 404). Handler time limit 10 s. Unauthenticated, excessively deep JSON gets 401 (not 500). |
+| Webhook outbound | Every request is signed with a timestamp + HMAC; the receiver can reject replays. The queue is bounded. |
+| Error leakage | Tool/hook exceptions go outward only as `internal_error` + a generic message. An `invalid_args` message contains the field name and the rule, not the value entered. FastAPI `/docs` and `/openapi.json` are closed. |
+| Log | `create_app` and `TelegramBot` wrap the log record factory: every registered secret (`BRIDGE_TOKEN`, `HOOK_SECRET`, `WEBHOOKS_OUT` secrets, bridge tokens, `TELEGRAM_BOT_TOKEN`, values read with `secret()`) becomes `***` in messages and traces. httpx/httpcore INFO logs (the Telegram URL contains the token) are silenced. |
+| Manifest | Contains no token, secret or environment value. Plugin error texts are masked too. |
+| CLI | `doctor` prints only "set, N chars" for secrets; for URLs it shows only scheme+host+port (user name/password/query hidden). |
+| Telegram | Chats outside `ALLOWED_CHAT_IDS` get an answer only to `/id` and `/start`. A confirmation button is accepted only from the chat that asked for the confirmation, from an allowed chat and from the **user** who sent the command (nobody else can approve in a group). Edited messages do not run commands. |
 
-## Sizin sorumluluğunuz
+## Your responsibility
 
-- **Sır commit'lemeyin.** `.env` `.gitignore` içindedir; `.env.example` boş değer taşır. Komuta'da sırları `secrets` + `valueFrom.secret` ile verin.
-- Token'ları güçlü üretin: `python -c "import secrets; print(secrets.token_urlsafe(32))"`. `BRIDGE_TOKEN`, `HOOK_SECRET` ve her `WEBHOOKS_OUT` secret'ı birbirinden farklı olsun.
-- Para hareketi yapan veya geri alınamaz her araç `confirm=True` olmalı. `confirm` bayrağını kaldırmayın; AI'nın onaysız para hareketi yapabilmesi bu projede başarısızlık sayılır.
-- HTTP `confirmed:true` kısayolu yetkili otomasyonlar içindir; `scope` değeri `trade`/`admin` olan onaylı araçlarda bu kısayol varsayılan **kapalıdır** (iki adım zorunlu); yalnız `BRIDGE_ALLOW_ONESTEP_CONFIRM=1` ile açılır. `read` kapsamlı onaylı araçlarda eskisi gibi çalışır.
-- `run()` varsayılan olarak `0.0.0.0` (tüm arayüzler) dinler: Komuta/konteyner için gereklidir. Kendi makinenizde/sunucunuzda çalıştırıyorsanız `HTTP_HOST=127.0.0.1` verin (`doctor` uyarır, açılışta INFO log'u yazılır).
-- MCP toplu istekleri sınırlıdır (`MCP_MAX_BATCH`, `MCP_MAX_RESPONSE_BYTES`): bellek büyütme saldırısına karşı.
-- Köprü token'ını AI'ya veya üçüncü tarafa veriyorsanız `BRIDGE_REQUIRE_CONFIRM_ROUNDTRIP=true` yapın.
-- Plugin'ler sizin kodunuzdur ve aynı süreçte, aynı yetkiyle çalışır. Güvenmediğiniz plugin'i `plugins/` klasörüne koymayın.
-- Araç dönüşlerine ve `ToolError` mesajlarına sır koymayın; bunlar çağırana aynen gider. Sır içeren değeri log'lamanız gerekiyorsa önce `register_secret(value)` çağırın.
-- **Tekrar saldırısı:** düz `X-Signature` (v1) ve gövde sırrı (`body_secret_field`) zaman damgası taşımaz; yakalanan bir istek yeniden gönderilebilir. Gönderen destekliyorsa `X-Timestamp` biçimini kullanın, mümkünse `HOOK_REQUIRE_TIMESTAMP=true` yapın ve hook işleyicilerini idempotent yazın (olay kimliğiyle tekrarları ayıklayın, para hareketinde `idempotency_key`).
-- Ters vekil arkasında tüm istemciler aynı IP görünebilir; bu durumda hız sınırı herkesi birlikte etkiler (`AUTH_FAIL_LIMIT` ile ayarlayın) ve uvicorn'a `--proxy-headers`/`forwarded_allow_ips` ayarı gerekebilir.
+- **Do not commit secrets.** `.env` is in `.gitignore`; `.env.example` carries empty values. On Komuta provide secrets with `secrets` + `valueFrom.secret`.
+- Generate tokens strongly: `python -c "import secrets; print(secrets.token_urlsafe(32))"`. Keep `BRIDGE_TOKEN`, `HOOK_SECRET` and every `WEBHOOKS_OUT` secret different from each other.
+- Every money-moving or irreversible tool must have `confirm=True`. Do not remove the `confirm` flag; in this project an AI being able to move money without approval counts as a failure.
+- The HTTP `confirmed:true` shortcut is for trusted automations; for confirmed tools with scope `trade`/`admin` this shortcut is **off** by default (two steps are mandatory); it opens only with `BRIDGE_ALLOW_ONESTEP_CONFIRM=1`. Confirmed tools with scope `read` work as before.
+- `run()` listens on `0.0.0.0` (all interfaces) by default: this is required for Komuta/containers. If you run it on your own machine/server, set `HTTP_HOST=127.0.0.1` (`doctor` warns, and an INFO log is written at startup).
+- MCP batch requests are limited (`MCP_MAX_BATCH`, `MCP_MAX_RESPONSE_BYTES`): against memory-growth attacks.
+- If you hand the bridge token to an AI or a third party, set `BRIDGE_REQUIRE_CONFIRM_ROUNDTRIP=true`.
+- Plugins are your code and run in the same process with the same authority. Do not put a plugin you do not trust into the `plugins/` folder.
+- Do not put secrets into tool return values or `ToolError` messages; they go to the caller verbatim. If you must log a value that contains a secret, call `register_secret(value)` first.
+- **Replay attack:** the plain `X-Signature` (v1) and the body secret (`body_secret_field`) carry no timestamp; a captured request can be sent again. If the sender supports it use the `X-Timestamp` form, set `HOOK_REQUIRE_TIMESTAMP=true` where possible and write hook handlers to be idempotent (filter repeats by event id, use `idempotency_key` for money movement).
+- Behind a reverse proxy all clients may appear to have the same IP; in that case the rate limit affects everyone together (tune it with `AUTH_FAIL_LIMIT`) and uvicorn may need the `--proxy-headers`/`forwarded_allow_ips` setting.
 
-## Köprü kapısı (`BridgeGate`)
+## Bridge gate (`BridgeGate`)
 
-- `/bridge/*`, `/mcp`, `/hook/*` ayrı ayrı kapatılabilir; kapalı yüzey **404** döner (401 değil: varlığı sızdırılmaz).
-- Başlangıç değeri: `BRIDGE_ENABLED` / `MCP_ENABLED` / `HOOKS_ENABLED` (verilmişse) → kalıcı durum `DATA_DIR/bridge-gate.json` (izin 600) → varsayılan (hepsi açık).
-- Kapıyla üretilen köprü token'ı (48 karakter, kriptografik rastgele) **yalnız bir kez** gösterilir; dosyada yalnız `sha256(tuz:token)` saklanır, doğrulama sabit zamanlıdır. Env `BRIDGE_TOKEN` aynı anda geçerli kalır. Yenileme eskisini geçersiz kılar.
-- Kapıyla üretilen hook sırrı bir kez gösterilir; HMAC doğrulaması anahtarın kendisini gerektirdiği için dosyada düz saklanır (izin 600) ve hiçbir çıktıda geri verilmez.
-- Hiçbir yüzey açık değilse ve env token yoksa rastgele token **üretilmez**; kapı token'ı varken süreç başına üretilmiş (log'a yazılmış) token geçersiz sayılır.
-- Her değişiklik dosyadaki denetim kaydına (zaman, kim, eylem) yazılır.
-- Yönetim: Python API (`app.state.gate`), CLI `python -m stack_kit gate ...`, isteğe bağlı panel `komuta-stack-ui`.
+- `/bridge/*`, `/mcp`, `/hook/*` can be closed separately; a closed surface answers **404** (not 401: its existence is not leaked).
+- Initial value: `BRIDGE_ENABLED` / `MCP_ENABLED` / `HOOKS_ENABLED` (if given) → persistent state `DATA_DIR/bridge-gate.json` (mode 600) → default (all open).
+- The bridge token produced with the gate (48 characters, cryptographically random) is shown **only once**; only `sha256(salt:token)` is stored in the file, and verification is constant time. The env `BRIDGE_TOKEN` stays valid at the same time. Rotation invalidates the old one.
+- The hook secret produced with the gate is shown once; because HMAC verification needs the key itself, it is stored in plain text in the file (mode 600) and is never returned in any output.
+- If no surface is open and there is no env token, a random token is **not generated**; while a gate token exists, a per-process generated token (the one written to the log) is treated as invalid.
+- Every change is written to the audit record in the file (time, who, action).
+- Management: Python API (`app.state.gate`), CLI `python -m stack_kit gate ...`, the optional panel `komuta-stack-ui`.
 
-## Bilinen sınırlar
+## Known limits
 
-- Tek token, rol/kapsam ayrımı yok.
-- Onay kimlikleri, idempotency kayıtları, olay tamponu ve hız sınırı sayaçları bellektedir; çoklu replika arasında paylaşılmaz (her replika kendi onayını ister). Onay akışı kullanan stack'leri tek replika çalıştırın.
-- `/mcp` `Origin` başlığını kontrol etmez; DNS rebinding'e karşı koruma Bearer token zorunluluğudur.
-- Log maskelemesi yalnız standart `logging` üzerinden geçen kayıtları kapsar; `print()` kapsanmaz.
+- A single token, no role/scope separation.
+- Confirmation ids, idempotency records, the event buffer and rate-limit counters live in memory; they are not shared between replicas (each replica asks for its own confirmation). Run stacks that use the confirmation flow as a single replica.
+- `/mcp` does not check the `Origin` header; protection against DNS rebinding is the mandatory Bearer token.
+- Log masking covers only records that pass through the standard `logging`; `print()` is not covered.
 
-## Bildirim
+## Reporting
 
-Bir güvenlik açığı bulursanız herkese açık issue açmadan önce depo sahibine özel olarak bildirin.
+If you find a vulnerability, report it privately to the repository owner before opening a public issue.
