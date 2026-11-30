@@ -4,7 +4,7 @@
 
 # komuta-stack-kit
 
-**The developer kit that fits any project into a common Komuta stack.**
+**The developer kit that fits any project into a common [Komuta](https://komuta.io) stack.**
 Write a Python function, add `@tool`: the project's capability becomes a tool callable over an HTTP bridge, an MCP server and from other stacks. Whatever field your project is in, the same small core is enough.
 
 [![Komuta Stack](https://img.shields.io/badge/Komuta-Stack-0A7EA4)](https://komuta.io/docs/stacks/stacks)
@@ -367,7 +367,7 @@ The app starts, the other plugins work. The error goes to the log and to the `pl
 
 <details><summary><b>Why split variables like <code>BRIDGE_ORDERS_URL</code> + <code>BRIDGE_ORDERS_TOKEN</code>?</b></summary>
 
-On Komuta each environment value comes from its own source: the service address from `valueFrom.service`, the token from `valueFrom.secret`. The kit merges the two parts into `name=url|token` itself.
+On Komuta each environment value comes from its own source: the service address from `valueFrom.service`, the token from `valueFrom.secret`. The kit merges the two parts into `name=url|token` itself. See Komuta's [environment variables](https://komuta.io/docs/services/services-environment-variables).
 </details>
 
 <details><summary><b>Can I run more than one replica?</b></summary>

@@ -4,7 +4,7 @@
 
 # komuta-stack-kit
 
-**Her projeyi ortak bir Komuta stack'ine uyduran geliştirici kiti.**
+**Her projeyi ortak bir [Komuta](https://komuta.io/tr) stack'ine uyduran geliştirici kiti.**
 Bir Python fonksiyonu yaz, `@tool` de: projenin işlevi HTTP köprüsünde, MCP sunucusunda ve diğer stack'lerde çağrılabilir bir araç olsun. Projen hangi alanda olursa olsun aynı küçük çekirdek yeter.
 
 [![Komuta Stack](https://img.shields.io/badge/Komuta-Stack-0A7EA4)](https://komuta.io/tr/docs/stacks/stacks)
@@ -369,7 +369,7 @@ Uygulama açılır, diğer plugin'ler çalışır. Hata log'a ve `GET /bridge/ma
 
 <details><summary><b>Neden <code>BRIDGE_SIPARIS_URL</code> + <code>BRIDGE_SIPARIS_TOKEN</code> gibi parçalı değişkenler var?</b></summary>
 
-Komuta'da her ortam değeri kendi kaynağından gelir: servis adresi `valueFrom.service`'ten, token `valueFrom.secret`'tan. Kit iki parçayı `ad=url|token` biçiminde kendisi birleştirir.
+Komuta'da her ortam değeri kendi kaynağından gelir: servis adresi `valueFrom.service`'ten, token `valueFrom.secret`'tan. Kit iki parçayı `ad=url|token` biçiminde kendisi birleştirir. Bkz. Komuta [ortam değişkenleri](https://komuta.io/tr/docs/services/services-environment-variables).
 </details>
 
 <details><summary><b>Birden fazla replika çalıştırabilir miyim?</b></summary>
