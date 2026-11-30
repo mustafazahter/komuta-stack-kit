@@ -18,7 +18,7 @@ Bir stack servisi internete açık olabilir (Komuta `network.public: true`) ve p
 | Token yoksa | Rastgele 256 bit token üretilir, log'a **bir kez** yazılır. Her yeniden başlatmada değişir; üretimde `BRIDGE_TOKEN` verin. |
 | Kaba kuvvet | IP başına 60 sn'de 10 kimlik hatası → 60 sn `429` yalnız kimliği doğrulanamayan isteklere; geçerli token/imza her zaman geçer. Köprü/MCP ve hook ayrı sayaç (birinin hataları diğerini kilitlemez). |
 | Gövde boyutu | `/bridge/call` ve `/mcp` 1 MiB, `/hook/*` 256 KiB; önce `Content-Length`, sonra akış sırasında sayılır. |
-| Onay | `confirm_id` araç adı + argüman özetine bağlı, tek kullanımlık (başarısız deneme de yakar), 120 sn. Önizleme sonrası argüman değiştirilemez. MCP'de kısayol yok. Sonsuz/NaN sayılar reddedilir. |
+| Onay | `confirm_id` araç adı + argüman özetine bağlı, tek kullanımlık (başarısız deneme de yakar), 120 sn. Önizleme sonrası argüman değiştirilemez. MCP'de her zaman iki adım. Sonsuz/NaN sayılar reddedilir. |
 | Zaman aşımı | `timeout` yanıtı `outcome_unknown: true` taşır: senkron araç arka planda bitebilir. Para hareketi yapan çağrılarda `idempotency_key` kullanın; aynı anahtarla yeniden deneme işlemi ikinci kez yapmaz, gerçek sonucu döner (10 dk, bellekte). |
 | Webhook giriş | HMAC-SHA256 (`X-Signature`), sabit zamanlı; `X-Timestamp` veya stack→stack biçimde ±300 sn zaman damgası. Hook adı kimlik doğrulanmadan açığa çıkmaz (401, 404 değil). İşleyici süre sınırı 10 sn. Kimliksiz aşırı derin JSON 401 alır (500 değil). |
 | Webhook çıkış | Her istek zaman damgası + HMAC ile imzalı; alıcı tekrar oynatmayı reddedebilir. Kuyruk sınırlı. |
@@ -30,15 +30,15 @@ Bir stack servisi internete açık olabilir (Komuta `network.public: true`) ve p
 
 ## Sizin sorumluluğunuz
 
-- **Sır commit'lemeyin.** `.env` `.gitignore` içindedir; `.env.example` boş değer taşır. Komuta'da sırları `secrets` + `valueFrom.secret` ile verin.
+- **Sırları commit dışında tutun.** `.env` `.gitignore` içindedir; `.env.example` boş değer taşır. Komuta'da sırları `secrets` + `valueFrom.secret` ile verin.
 - Token'ları güçlü üretin: `python -c "import secrets; print(secrets.token_urlsafe(32))"`. `BRIDGE_TOKEN`, `HOOK_SECRET` ve her `WEBHOOKS_OUT` secret'ı birbirinden farklı olsun.
-- Para hareketi yapan veya geri alınamaz her araç `confirm=True` olmalı. `confirm` bayrağını kaldırmayın; AI'nın onaysız para hareketi yapabilmesi bu projede başarısızlık sayılır.
+- Para hareketi yapan veya geri alınamaz her araç `confirm=True` olmalı. `confirm` bayrağını yerinde tutun: bu projede AI'nın başlattığı her para hareketi onay beklemek zorundadır.
 - HTTP `confirmed:true` kısayolu yetkili otomasyonlar içindir; `scope` değeri `trade`/`admin` olan onaylı araçlarda bu kısayol varsayılan **kapalıdır** (iki adım zorunlu); yalnız `BRIDGE_ALLOW_ONESTEP_CONFIRM=1` ile açılır. `read` kapsamlı onaylı araçlarda eskisi gibi çalışır.
 - `run()` varsayılan olarak `0.0.0.0` (tüm arayüzler) dinler: Komuta/konteyner için gereklidir. Kendi makinenizde/sunucunuzda çalıştırıyorsanız `HTTP_HOST=127.0.0.1` verin (`doctor` uyarır, açılışta INFO log'u yazılır).
 - MCP toplu istekleri sınırlıdır (`MCP_MAX_BATCH`, `MCP_MAX_RESPONSE_BYTES`): bellek büyütme saldırısına karşı.
 - Köprü token'ını AI'ya veya üçüncü tarafa veriyorsanız `BRIDGE_REQUIRE_CONFIRM_ROUNDTRIP=true` yapın.
-- Plugin'ler sizin kodunuzdur ve aynı süreçte, aynı yetkiyle çalışır. Güvenmediğiniz plugin'i `plugins/` klasörüne koymayın.
-- Araç dönüşlerine ve `ToolError` mesajlarına sır koymayın; bunlar çağırana aynen gider. Sır içeren değeri log'lamanız gerekiyorsa önce `register_secret(value)` çağırın.
+- Plugin'ler sizin kodunuzdur ve aynı süreçte, aynı yetkiyle çalışır. `plugins/` klasörüne yalnız güvendiğiniz plugin'leri koyun.
+- Sırları araç dönüşlerinin ve `ToolError` mesajlarının dışında tutun; bunlar çağırana aynen gider. Sır içeren değeri log'lamanız gerekiyorsa önce `register_secret(value)` çağırın.
 - **Tekrar saldırısı:** düz `X-Signature` (v1) ve gövde sırrı (`body_secret_field`) zaman damgası taşımaz; yakalanan bir istek yeniden gönderilebilir. Gönderen destekliyorsa `X-Timestamp` biçimini kullanın, mümkünse `HOOK_REQUIRE_TIMESTAMP=true` yapın ve hook işleyicilerini idempotent yazın (olay kimliğiyle tekrarları ayıklayın, para hareketinde `idempotency_key`).
 - Ters vekil arkasında tüm istemciler aynı IP görünebilir; bu durumda hız sınırı herkesi birlikte etkiler (`AUTH_FAIL_LIMIT` ile ayarlayın) ve uvicorn'a `--proxy-headers`/`forwarded_allow_ips` ayarı gerekebilir.
 
@@ -52,12 +52,12 @@ Bir stack servisi internete açık olabilir (Komuta `network.public: true`) ve p
 - Her değişiklik dosyadaki denetim kaydına (zaman, kim, eylem) yazılır.
 - Yönetim: Python API (`app.state.gate`), CLI `python -m stack_kit gate ...`, isteğe bağlı panel `komuta-stack-ui`.
 
-## Bilinen sınırlar
+## Bilmekte fayda var
 
-- Tek token, rol/kapsam ayrımı yok.
-- Onay kimlikleri, idempotency kayıtları, olay tamponu ve hız sınırı sayaçları bellektedir; çoklu replika arasında paylaşılmaz (her replika kendi onayını ister). Onay akışı kullanan stack'leri tek replika çalıştırın.
-- `/mcp` `Origin` başlığını kontrol etmez; DNS rebinding'e karşı koruma Bearer token zorunluluğudur.
-- Log maskelemesi yalnız standart `logging` üzerinden geçen kayıtları kapsar; `print()` kapsanmaz.
+- Erişim tek token ile çalışır: ona sahip her çağıran tam yetkilidir, `scope` bilgi amaçlıdır. `BRIDGE_TOKEN`'ı yalnız tam güvendiğiniz çağıranlara verin.
+- Onay kimlikleri, idempotency kayıtları, olay tamponu ve hız sınırı sayaçları her replikanın kendi belleğindedir (her replika kendi onayını ister). Onay akışı kullanan stack'leri tek replika çalıştırın.
+- `/mcp` DNS rebinding'e karşı korumayı zorunlu Bearer token ile sağlar (`Origin` başlığı yerine).
+- Log maskelemesi standart `logging` üzerinden geçen her kaydı kapsar; sır içerebilecek çıktıyı `print()` yerine `logging` ile yazın.
 
 ## Bildirim
 

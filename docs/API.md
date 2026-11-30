@@ -130,7 +130,7 @@ Helpers: `get_stack()`, `set_default_stack(stack)`, `use_stack(stack)` (context 
   - if it is still running, `in_progress` (`outcome_unknown: true`);
   - if the key was used with a different tool/arguments, `idempotency_conflict`.
   - A confirmation preview or a refused `confirm_id` does not consume the key; repeating a successful call does not ask for a new confirmation (the same operation is not performed again).
-  - On `read` tools the key is ignored. The record lives in memory (at most 1000 keys, wiped if the process restarts).
+  - On `read` tools the key is ignored. The record lives in memory (up to 1000 keys, kept until the process restarts).
 
 ### Confirmation rules (`ConfirmStore`)
 
@@ -244,7 +244,7 @@ Signature helpers:
 | `parse_webhooks_out(value) -> list[WebhookTarget]` | A target without a secret → `ValueError`. `WebhookTarget.safe_url()` shows only scheme+host+port. |
 | `webhooks_out_from_env(environ=None) -> list[WebhookTarget]` | `WEBHOOKS_OUT` + the split form (below). `BridgeConfig.from_env()` uses this. |
 
-**Split form (for Komuta).** Komuta does not merge environment values (no interpolation) and gives secrets through a separate `valueFrom.secret`; so `url|secret` cannot be produced in a single variable. Instead:
+**Split form (for Komuta).** On Komuta each environment value comes from its own source and secrets arrive through a separate `valueFrom.secret`; give the URL and the secret as two variables:
 
 ```
 WEBHOOKS_OUT_URL=https://n8n.example/webhook/stack      WEBHOOKS_OUT_SECRET=<secret>
@@ -264,7 +264,7 @@ parse_bridges("mt5=http://mt5-trader:8080|<token>,me=local") -> list[Bridge]
 bridges_from_env(environ=None) -> list[Bridge]
 ```
 
-**Split form (for Komuta).** `valueFrom.service` gives only a URL/host, the token is a separate secret and Komuta does not merge values; so `BRIDGES="name=url|token"` cannot be produced from the manifest. For this reason the kit also reads:
+**Split form (for Komuta).** On Komuta `valueFrom.service` gives the URL/host and the token comes as a separate secret, one value per variable. Next to `BRIDGES="name=url|token"` the kit reads this split form:
 
 ```
 BRIDGE_<NAME>_URL=http://mt5-trader:8080     BRIDGE_<NAME>_TOKEN=<token>
@@ -446,10 +446,10 @@ python -m stack_kit new-plugin NAME [--plugins-dir D]
 
 Where the contract (design document §7) left things open, the safest and simplest reading was chosen:
 
-1. **The manifest is protected.** The sentence in §7 is contradictory; the explanation in parentheses ("the manifest is protected too; only `/health` is open") was applied.
+1. **The manifest is protected.** For §7 the explanation in parentheses ("the manifest is protected too; only `/health` is open") was applied.
 2. **HTTP status codes** are meaningful in addition to the body (table in §11). The body is always of the form `{ok, ...}`; clients must look at the body. `needs_confirmation` returns 200.
 3. **A failed confirmation attempt burns the `confirm_id`.** It prevents guessing/trial attacks and reuse with wrong arguments.
-4. **Over MCP `needs_confirmation`** comes back as `isError: false` + text starting with "NOT executed"; the text says how to make the second call. There is no `confirmed` shortcut over MCP; an extra argument is refused because it is not in the schema.
+4. **Over MCP `needs_confirmation`** comes back as `isError: false` + text starting with "NOT executed"; the text says how to make the second call. The `confirmed` shortcut is HTTP-only; over MCP an extra argument is refused because it is not in the schema.
 5. **MCP is stateless:** JSON responses only, no session id, no SSE; `GET /mcp` and `DELETE /mcp` give 405. Supported versions are `2025-11-25`, `2025-06-18`, `2025-03-26`, `2024-11-05`; if the requested version is unsupported the newest is offered. An invalid `MCP-Protocol-Version` header gives 400. Batch requests are supported (as the task definition requires; although the 2025-06-18 specification removed batches, it is harmless for older clients). An unknown tool is JSON-RPC `-32602`, a tool error is `isError: true`.
 6. **Extra manifest fields:** `commands` items are `{name, help}` objects; the `hooks` and `plugin_errors` fields were also added (extra fields do not break the contract).
 7. **Extra hook authentication routes:** `X-Stack-Signature` for stack→stack, `body_secret_field` only on hooks that explicitly ask for it for TradingView. A token in the query string is **not accepted** (it leaks into logs).
@@ -459,8 +459,8 @@ Where the contract (design document §7) left things open, the safest and simple
 11. **Telegram `/id` and `/start`** answer chats that are not on the allow-list too (they only tell the chat its own id); everything else is silently ignored.
 12. **The `Bridges.call`** signature is `confirm_id=` / `confirmed=`; network errors are results, not exceptions, so AI loops handle them uniformly. A name collision is a configuration error, so it is an exception.
 13. **If the queue is full a new event is dropped** (older events are kept); it is tracked with a counter.
-14. **Split environment variables** (`BRIDGE_<NAME>_URL/_TOKEN`, `WEBHOOKS_OUT_URL/_SECRET[_N]`) were added because Komuta has no interpolation (a contract addition). The split form wins on a collision; a half definition (URL present, token/secret missing) is not silently skipped, it fails at startup.
-15. **A timeout result is unknown** (`outcome_unknown: true`); `idempotency_key` (10 min) was added for money-moving tools. Because it is a top-level body field existing clients are not affected. It does not exist over MCP yet.
+14. **Split environment variables** (`BRIDGE_<NAME>_URL/_TOKEN`, `WEBHOOKS_OUT_URL/_SECRET[_N]`) were added because on Komuta each value comes from its own source (a contract addition). The split form wins on a collision; a half definition (URL present, token/secret missing) stops the startup, so it is caught early.
+15. **A timeout result is unknown** (`outcome_unknown: true`); `idempotency_key` (10 min) was added for money-moving tools. Because it is a top-level body field existing clients are not affected. It is available over HTTP (`/bridge/call`) and in `Bridges.call`.
 16. **Telegram confirmation is bound to the user** and `edited_message` does not run commands.
 17. **Hook `X-Timestamp`** is optional; the v1 form stays valid. A timestamped signature cannot be turned into a v1 signature by removing the header (the signed text is different), so falling back is safe.
 18. **Infinite/NaN numbers** are refused in tool arguments (they break JSON responses and create ambiguity in the confirmation digest).

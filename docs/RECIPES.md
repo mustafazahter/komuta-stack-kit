@@ -2,7 +2,7 @@ English · [Türkçe](tr/RECIPES.md)
 
 # Recipes
 
-If a recipe carries a "verified" note, the commands were run on this machine. Places that say "not verified on this machine" (Claude Desktop, the n8n UI) could not be tried because that program is not installed here; the format follows the documentation of the tool in question.
+If a recipe carries a "verified" note, the commands were run on this machine. Recipes for Claude Desktop and the n8n UI follow the documentation of the tool in question; verify them in your own setup.
 
 Variables used in the examples:
 
@@ -26,7 +26,7 @@ Contents
 
 ## 1. Call a tool from n8n
 
-n8n **HTTP Request** node (not verified on this machine; node settings):
+n8n **HTTP Request** node (node settings from the n8n documentation; verify them in your n8n):
 
 | Field | Value |
 |---|---|
@@ -46,11 +46,11 @@ curl -s -X POST $U/bridge/call/hello.greet -H "Authorization: Bearer $T" \
 There are two ways to run a money-moving (`confirm=True`) tool from n8n:
 
 - **Two steps (recommended):** after an approval step (e.g. a Telegram/Slack approval), send the `confirm_id` from the first response back with the same arguments.
-- **One step:** add `"confirmed": true` to the body (for confirmed tools with scope `trade`/`admin` this shortcut is **off** by default (two steps are mandatory); it opens only with `BRIDGE_ALLOW_ONESTEP_CONFIRM=1`. Confirmed tools with scope `read` work as before.). Do this only if the flow itself already contains an approval. If the server has `BRIDGE_REQUIRE_CONFIRM_ROUNDTRIP=true` this shortcut does not work.
+- **One step:** add `"confirmed": true` to the body (for confirmed tools with scope `trade`/`admin` this shortcut is **off** by default (two steps are mandatory); it opens only with `BRIDGE_ALLOW_ONESTEP_CONFIRM=1`. Confirmed tools with scope `read` work as before.). Do this only if the flow itself already contains an approval. If the server has `BRIDGE_REQUIRE_CONFIRM_ROUNDTRIP=true`, use the two-step route.
 
 ## 2. Receive a TradingView alert
 
-TradingView cannot set HTTP headers; so the secret comes inside the JSON body and only a hook that explicitly allows it accepts it. Ready-made plugin: [`examples/plugins/tradingview.py`](../examples/plugins/tradingview.py).
+TradingView sends the secret inside the JSON body; only a hook that explicitly allows this accepts it. Ready-made plugin: [`examples/plugins/tradingview.py`](../examples/plugins/tradingview.py).
 
 ```python
 @hook("tv", body_secret_field="secret")
@@ -77,7 +77,7 @@ curl -s -X POST $U/hook/tv -H 'Content-Type: application/json' \
 
 ## 3. Add `/mcp` to Claude Desktop / Claude Code
 
-The server speaks MCP Streamable HTTP and requires `Authorization: Bearer`. The manual handshake was verified with curl in [PROTOCOL.md](PROTOCOL.md#post-mcp--mcp-streamable-http-json-rpc-20). The client configurations are **not verified on this machine** (Claude Desktop/Claude Code are not installed here):
+The server speaks MCP Streamable HTTP and requires `Authorization: Bearer`. The manual handshake was verified with curl in [PROTOCOL.md](PROTOCOL.md#post-mcp--mcp-streamable-http-json-rpc-20). The client configurations follow each client's documentation; **verify them on your machine** after adding:
 
 **Claude Code** (with HTTP transport and header support):
 
@@ -112,7 +112,7 @@ Provide the targets through the environment:
 
 ```bash
 WEBHOOKS_OUT='https://n8n.example/webhook/stack|whsec-1,https://other.example/in|whsec-2'
-# On Komuta (no interpolation) the split form:
+# On Komuta, the split form (one value per variable):
 WEBHOOKS_OUT_URL=https://n8n.example/webhook/stack
 WEBHOOKS_OUT_SECRET=whsec-1          # via valueFrom.secret
 WEBHOOKS_OUT_URL_2=https://other.example/in
@@ -195,7 +195,7 @@ BRIDGE_MT5_URL=http://mt5-trader:8080 BRIDGE_MT5_TOKEN=xxxxxxxxxxxx .venv/bin/py
 
 ## 7. Read events by polling
 
-For a system that cannot receive webhooks (verified):
+For a system that pulls events instead of receiving webhooks (verified):
 
 ```bash
 curl -s -H "Authorization: Bearer $T" "$U/bridge/events?since=0&limit=100"
@@ -203,7 +203,7 @@ curl -s -H "Authorization: Bearer $T" "$U/bridge/events?since=0&limit=100"
 # on the next request use since=<last_id>
 ```
 
-The buffer lives in memory (500 events by default) and resets on restart; use `WEBHOOKS_OUT` if you need a durable record.
+The buffer lives in memory (500 events by default) until the next restart; for a durable record use `WEBHOOKS_OUT`.
 
 ## 8. Telegram command + button confirmation
 
@@ -216,4 +216,4 @@ async def sifirla(ctx):
     return result["result"] if result["ok"] else f"İşlem yapılmadı: {result['error']['message']}"
 ```
 
-If you do not know your chat id, leave `ALLOWED_CHAT_IDS` empty and send `/id` to the bot; add the number it returns to `ALLOWED_CHAT_IDS`. The Telegram API is faked with `httpx.MockTransport` in the tests; it was not tried with a real bot on this machine.
+To learn your chat id, leave `ALLOWED_CHAT_IDS` empty and send `/id` to the bot; add the number it returns to `ALLOWED_CHAT_IDS`. The tests run against a fake Telegram API (`httpx.MockTransport`); verify end to end with your own bot token.

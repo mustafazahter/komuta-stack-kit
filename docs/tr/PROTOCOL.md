@@ -31,7 +31,7 @@ U=http://127.0.0.1:18765
 | `PLUGINS_DIR` | hayır (`plugins`) | Plugin klasörü. |
 | `HTTP_HOST`, `HTTP_PORT` | hayır (`0.0.0.0`, `8080`) | Dinleme adresi. |
 
-**Neden parçalı biçim?** Komuta ortam değerlerini birleştirmez (interpolasyon yok); `valueFrom.service` yalnız bir URL/host, `valueFrom.secret` yalnız bir secret verir. `ad=url|token` gibi birleşik bir değer manifestten üretilemez; kit iki parçayı kendisi birleştirir (entrypoint betiği gerekmez). Örnek `komuta.yaml` parçası (biçim stack-spec `examples/iki-stack-kopru.yaml` ile aynı; tam manifest ve doğrulama kuralları orada):
+**Neden parçalı biçim?** Komuta'da her ortam değeri kendi kaynağından gelir: `valueFrom.service` URL/host'u, `valueFrom.secret` secret'ı verir. Kit iki parçayı `ad=url|token` biçiminde kendisi birleştirir (entrypoint betiği gerekmez). Örnek `komuta.yaml` parçası (biçim stack-spec `examples/iki-stack-kopru.yaml` ile aynı; tam manifest ve doğrulama kuralları orada):
 
 ```yaml
 env:
@@ -115,7 +115,7 @@ Yanıt biçimleri:
 
 #### Zaman aşımı ve `idempotency_key`
 
-- Araç süre sınırını aşarsa: `504` + `{"ok": false, "error": {"code": "timeout", "message": "...outcome is unknown...", "outcome_unknown": true}}`. İşlem **olmuş olabilir** (senkron araçlar arka planda bitebilir). Durumu kontrol etmeden körlemesine yeniden denemeyin.
+- Araç süre sınırını aşarsa: `504` + `{"ok": false, "error": {"code": "timeout", "message": "...outcome is unknown...", "outcome_unknown": true}}`. İşlem **olmuş olabilir** (senkron araçlar arka planda bitebilir). Yeniden denemeden önce durumu kontrol edin.
 - `trade`/`admin` araçlar için üst düzey `idempotency_key` (1–200 karakter) gönderin. Aynı anahtar + aynı araç + aynı argümanlar 10 dk içinde tekrar gelirse araç yeniden çalışmaz:
   - bitti → önceki yanıt + `"idempotent_replay": true` (aynı HTTP kodu);
   - sürüyor → `409 in_progress` (`outcome_unknown: true`);
@@ -191,7 +191,7 @@ curl -s -X POST $U/hook/ping -H "X-Timestamp: $TS" -H "X-Signature: sha256=$SIG"
 - Yöntemler: `initialize`, `notifications/initialized` (→ 202, gövdesiz), `ping`, `tools/list`, `tools/call`. Toplu istek (dizi) desteklenir; yalnız bildirimlerden oluşan dizi → 202.
 - Sürüm: istemcinin `protocolVersion`'ı destekleniyorsa aynen döner (`2025-11-25`, `2025-06-18`, `2025-03-26`, `2024-11-05`), değilse `2025-11-25`. `MCP-Protocol-Version` başlığı desteklenmeyen bir değerse 400.
 - Araç adı: `.` → `_` (`hello.greet` → `hello_greet`), `^[a-zA-Z0-9_-]{1,64}$`.
-- `confirm=True` araçlar **her zaman iki adım**: ilk çağrı "CONFIRMATION REQUIRED - the tool was NOT executed" metni ve `_confirm_id` döner; ikinci çağrı aynı argümanlar + `"_confirm_id"` ile. `confirmed` kısayolu MCP'de yoktur.
+- `confirm=True` araçlar **her zaman iki adım**: ilk çağrı "CONFIRMATION REQUIRED - the tool was NOT executed" metni ve `_confirm_id` döner; ikinci çağrı aynı argümanlar + `"_confirm_id"` ile. `confirmed` kısayolu yalnız HTTP içindir; MCP'de ikinci çağrı her zaman gerekir.
 - Hata kodları: `-32700` parse, `-32600` geçersiz istek, `-32601` yöntem yok, `-32602` geçersiz parametre / bilinmeyen araç, `-32603` iç hata. Araç hataları `result.isError: true` olarak döner.
 
 ```bash

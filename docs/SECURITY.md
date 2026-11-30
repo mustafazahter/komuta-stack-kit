@@ -18,7 +18,7 @@ A stack service may be exposed to the internet (Komuta `network.public: true`) a
 | No token | A random 256-bit token is generated and written to the log **once**. It changes on every restart; set `BRIDGE_TOKEN` in production. |
 | Brute force | 10 authentication failures per IP in 60 s → `429` for 60 s, only for requests whose identity cannot be verified; a valid token/signature always passes. Bridge/MCP and hook have separate counters (failures on one do not lock the other). |
 | Body size | `/bridge/call` and `/mcp` 1 MiB, `/hook/*` 256 KiB; checked first by `Content-Length`, then counted while streaming. |
-| Confirmation | `confirm_id` is bound to the tool name + argument digest, single use (a failed attempt burns it too), 120 s. Arguments cannot be changed after the preview. No shortcut over MCP. Infinite/NaN numbers are refused. |
+| Confirmation | `confirm_id` is bound to the tool name + argument digest, single use (a failed attempt burns it too), 120 s. Arguments cannot be changed after the preview. Always two steps over MCP. Infinite/NaN numbers are refused. |
 | Timeout | A `timeout` response carries `outcome_unknown: true`: a synchronous tool may finish in the background. Use `idempotency_key` on money-moving calls; retrying with the same key does not perform the operation a second time and returns the real result (10 min, in memory). |
 | Webhook inbound | HMAC-SHA256 (`X-Signature`), constant time; a ±300 s timestamp with `X-Timestamp` or in the stack→stack form. The hook name is not revealed without authentication (401, not 404). Handler time limit 10 s. Unauthenticated, excessively deep JSON gets 401 (not 500). |
 | Webhook outbound | Every request is signed with a timestamp + HMAC; the receiver can reject replays. The queue is bounded. |
@@ -30,15 +30,15 @@ A stack service may be exposed to the internet (Komuta `network.public: true`) a
 
 ## Your responsibility
 
-- **Do not commit secrets.** `.env` is in `.gitignore`; `.env.example` carries empty values. On Komuta provide secrets with `secrets` + `valueFrom.secret`.
+- **Keep secrets out of commits.** `.env` is in `.gitignore`; `.env.example` carries empty values. On Komuta provide secrets with `secrets` + `valueFrom.secret`.
 - Generate tokens strongly: `python -c "import secrets; print(secrets.token_urlsafe(32))"`. Keep `BRIDGE_TOKEN`, `HOOK_SECRET` and every `WEBHOOKS_OUT` secret different from each other.
-- Every money-moving or irreversible tool must have `confirm=True`. Do not remove the `confirm` flag; in this project an AI being able to move money without approval counts as a failure.
+- Every money-moving or irreversible tool must have `confirm=True`. Keep the `confirm` flag in place: in this project every money movement an AI starts must wait for approval.
 - The HTTP `confirmed:true` shortcut is for trusted automations; for confirmed tools with scope `trade`/`admin` this shortcut is **off** by default (two steps are mandatory); it opens only with `BRIDGE_ALLOW_ONESTEP_CONFIRM=1`. Confirmed tools with scope `read` work as before.
 - `run()` listens on `0.0.0.0` (all interfaces) by default: this is required for Komuta/containers. If you run it on your own machine/server, set `HTTP_HOST=127.0.0.1` (`doctor` warns, and an INFO log is written at startup).
 - MCP batch requests are limited (`MCP_MAX_BATCH`, `MCP_MAX_RESPONSE_BYTES`): against memory-growth attacks.
 - If you hand the bridge token to an AI or a third party, set `BRIDGE_REQUIRE_CONFIRM_ROUNDTRIP=true`.
-- Plugins are your code and run in the same process with the same authority. Do not put a plugin you do not trust into the `plugins/` folder.
-- Do not put secrets into tool return values or `ToolError` messages; they go to the caller verbatim. If you must log a value that contains a secret, call `register_secret(value)` first.
+- Plugins are your code and run in the same process with the same authority. Put only plugins you trust into the `plugins/` folder.
+- Keep secrets out of tool return values and `ToolError` messages; they go to the caller verbatim. If you must log a value that contains a secret, call `register_secret(value)` first.
 - **Replay attack:** the plain `X-Signature` (v1) and the body secret (`body_secret_field`) carry no timestamp; a captured request can be sent again. If the sender supports it use the `X-Timestamp` form, set `HOOK_REQUIRE_TIMESTAMP=true` where possible and write hook handlers to be idempotent (filter repeats by event id, use `idempotency_key` for money movement).
 - Behind a reverse proxy all clients may appear to have the same IP; in that case the rate limit affects everyone together (tune it with `AUTH_FAIL_LIMIT`) and uvicorn may need the `--proxy-headers`/`forwarded_allow_ips` setting.
 
@@ -52,12 +52,12 @@ A stack service may be exposed to the internet (Komuta `network.public: true`) a
 - Every change is written to the audit record in the file (time, who, action).
 - Management: Python API (`app.state.gate`), CLI `python -m stack_kit gate ...`, the optional panel `komuta-stack-ui`.
 
-## Known limits
+## Good to know
 
-- A single token, no role/scope separation.
-- Confirmation ids, idempotency records, the event buffer and rate-limit counters live in memory; they are not shared between replicas (each replica asks for its own confirmation). Run stacks that use the confirmation flow as a single replica.
-- `/mcp` does not check the `Origin` header; protection against DNS rebinding is the mandatory Bearer token.
-- Log masking covers only records that pass through the standard `logging`; `print()` is not covered.
+- Access works with a single token: every caller who has it is fully authorised, and `scope` is informational. Give `BRIDGE_TOKEN` only to callers you fully trust.
+- Confirmation ids, idempotency records, the event buffer and rate-limit counters live in each replica's own memory (each replica asks for its own confirmation). Run stacks that use the confirmation flow as a single replica.
+- `/mcp` protects against DNS rebinding with the mandatory Bearer token (rather than the `Origin` header).
+- Log masking covers every record that passes through the standard `logging`; write output that may contain a secret with `logging`, not `print()`.
 
 ## Reporting
 

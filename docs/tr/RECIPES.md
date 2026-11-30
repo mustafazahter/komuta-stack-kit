@@ -2,7 +2,7 @@
 
 # Tarifler
 
-Her tarifin altında "doğrulandı" notu varsa komutlar bu makinede çalıştırıldı. "Bu makinede doğrulanmadı" yazan yerler (Claude Desktop, n8n arayüzü) ilgili program burada olmadığı için denenemedi; biçim ilgili aracın belgelerine göredir.
+Her tarifin altında "doğrulandı" notu varsa komutlar bu makinede çalıştırıldı. Claude Desktop ve n8n arayüzü tarifleri ilgili aracın belgelerine göredir; kendi kurulumunuzda doğrulayın.
 
 Örneklerdeki değişkenler:
 
@@ -18,7 +18,7 @@ U=http://127.0.0.1:18765                   # stack adresi
 3. [Claude Desktop / Claude Code'a `/mcp` eklemek](#3-claude-desktop--claude-codea-mcp-eklemek)
 4. [Olayları dışarı itmek (`WEBHOOKS_OUT`)](#4-olayları-dışarı-itmek-webhooks_out)
 5. [Giden webhook imzasını doğrulamak](#5-giden-webhook-imzasını-doğrulama)
-6. [İki stack'i köprülemek (`BRIDGES` / `BRIDGE_<AD>_URL`)](#6-iki-stacki-köprülemek)
+6. [İki stack'i köprülemek (`BRIDGES` / `BRIDGE_<AD>_URL`)](#6-iki-stacki-koprulemek)
 7. [Olayları yoklayarak okumak](#7-olayları-yoklayarak-okumak)
 8. [Telegram komutu + düğmeli onay](#8-telegram-komutu--düğmeli-onay)
 
@@ -26,7 +26,7 @@ U=http://127.0.0.1:18765                   # stack adresi
 
 ## 1. n8n'den bir aracı çağırmak
 
-n8n **HTTP Request** düğümü (bu makinede doğrulanmadı; düğüm ayarları):
+n8n **HTTP Request** düğümü (düğüm ayarları n8n belgelerine göre; kendi n8n'inizde doğrulayın):
 
 | Alan | Değer |
 |---|---|
@@ -46,11 +46,11 @@ curl -s -X POST $U/bridge/call/hello.greet -H "Authorization: Bearer $T" \
 Para hareketi yapan (`confirm=True`) bir aracı n8n'den çalıştırmanın iki yolu var:
 
 - **İki adım (önerilen):** ilk yanıttaki `confirm_id`'yi bir onay adımından (ör. Telegram/Slack onayı) sonra aynı argümanlarla geri gönderin.
-- **Tek adım:** gövdeye `"confirmed": true` ekleyin (`scope` değeri `trade`/`admin` olan onaylı araçlarda bu kısayol varsayılan **kapalıdır** (iki adım zorunlu); yalnız `BRIDGE_ALLOW_ONESTEP_CONFIRM=1` ile açılır. `read` kapsamlı onaylı araçlarda eskisi gibi çalışır.). Bunu yalnız akışın kendisi zaten bir onay içeriyorsa yapın. Sunucuda `BRIDGE_REQUIRE_CONFIRM_ROUNDTRIP=true` ise bu kısayol çalışmaz.
+- **Tek adım:** gövdeye `"confirmed": true` ekleyin (`scope` değeri `trade`/`admin` olan onaylı araçlarda bu kısayol varsayılan **kapalıdır** (iki adım zorunlu); yalnız `BRIDGE_ALLOW_ONESTEP_CONFIRM=1` ile açılır. `read` kapsamlı onaylı araçlarda eskisi gibi çalışır.). Bunu yalnız akışın kendisi zaten bir onay içeriyorsa yapın. Sunucuda `BRIDGE_REQUIRE_CONFIRM_ROUNDTRIP=true` ise iki adımlı yolu kullanın.
 
 ## 2. TradingView alarmını almak
 
-TradingView HTTP başlığı ayarlayamaz; bu yüzden gizli anahtar JSON gövdenin içinde gelir ve yalnız buna açıkça izin veren hook kabul eder. Hazır plugin: [`examples/plugins/tradingview.py`](../../examples/plugins/tradingview.py).
+TradingView gizli anahtarı JSON gövdenin içinde gönderir; yalnız buna açıkça izin veren hook kabul eder. Hazır plugin: [`examples/plugins/tradingview.py`](../../examples/plugins/tradingview.py).
 
 ```python
 @hook("tv", body_secret_field="secret")
@@ -77,7 +77,7 @@ curl -s -X POST $U/hook/tv -H 'Content-Type: application/json' \
 
 ## 3. Claude Desktop / Claude Code'a `/mcp` eklemek
 
-Sunucu MCP Streamable HTTP konuşur ve `Authorization: Bearer` ister. Elle el sıkışma [PROTOCOL.md](PROTOCOL.md#post-mcp--mcp-streamable-http-json-rpc-20) içinde curl ile doğrulandı. İstemci yapılandırmaları **bu makinede doğrulanmadı** (Claude Desktop/Claude Code burada kurulu değil):
+Sunucu MCP Streamable HTTP konuşur ve `Authorization: Bearer` ister. Elle el sıkışma [PROTOCOL.md](PROTOCOL.md#post-mcp--mcp-streamable-http-json-rpc-20) içinde curl ile doğrulandı. İstemci yapılandırmaları her istemcinin belgelerine göredir; ekledikten sonra **kendi makinenizde doğrulayın**:
 
 **Claude Code** (HTTP aktarımı ve başlık desteğiyle):
 
@@ -112,7 +112,7 @@ Hedefleri ortamla verin:
 
 ```bash
 WEBHOOKS_OUT='https://n8n.example/webhook/stack|whsec-1,https://diger.example/in|whsec-2'
-# Komuta'da (interpolasyon yok) parçalı biçim:
+# Komuta'da parçalı biçim (her değer ayrı değişkende):
 WEBHOOKS_OUT_URL=https://n8n.example/webhook/stack
 WEBHOOKS_OUT_SECRET=whsec-1          # valueFrom.secret ile
 WEBHOOKS_OUT_URL_2=https://diger.example/in
@@ -160,6 +160,8 @@ function verifyStackSignature(secret, rawBody, timestamp, signature, toleranceSe
 }
 ```
 
+<a id="6-iki-stacki-koprulemek"></a>
+
 ## 6. İki stack'i köprülemek
 
 Tüketici stack'te:
@@ -195,7 +197,7 @@ BRIDGE_MT5_URL=http://mt5-trader:8080 BRIDGE_MT5_TOKEN=xxxxxxxxxxxx .venv/bin/py
 
 ## 7. Olayları yoklayarak okumak
 
-Webhook alamayan bir sistem için (doğrulandı):
+Webhook yerine olayları kendisi çeken bir sistem için (doğrulandı):
 
 ```bash
 curl -s -H "Authorization: Bearer $T" "$U/bridge/events?since=0&limit=100"
@@ -203,7 +205,7 @@ curl -s -H "Authorization: Bearer $T" "$U/bridge/events?since=0&limit=100"
 # bir sonraki istekte since=<last_id>
 ```
 
-Tampon bellektedir (varsayılan 500 olay) ve yeniden başlatmada sıfırlanır; kalıcı kayıt gerekiyorsa `WEBHOOKS_OUT` kullanın.
+Tampon bir sonraki yeniden başlatmaya kadar bellekte durur (varsayılan 500 olay); kalıcı kayıt için `WEBHOOKS_OUT` kullanın.
 
 ## 8. Telegram komutu + düğmeli onay
 
@@ -216,4 +218,4 @@ async def sifirla(ctx):
     return result["result"] if result["ok"] else f"İşlem yapılmadı: {result['error']['message']}"
 ```
 
-Chat kimliğinizi bilmiyorsanız `ALLOWED_CHAT_IDS`'i boş bırakıp bota `/id` yazın; dönen sayıyı `ALLOWED_CHAT_IDS`'e ekleyin. Telegram API'si testlerde `httpx.MockTransport` ile taklit edilir; gerçek bir botla bu makinede denenmedi.
+Chat kimliğinizi öğrenmek için `ALLOWED_CHAT_IDS`'i boş bırakıp bota `/id` yazın; dönen sayıyı `ALLOWED_CHAT_IDS`'e ekleyin. Testler sahte bir Telegram API'siyle (`httpx.MockTransport`) çalışır; uçtan uca doğrulamayı kendi bot token'ınızla yapın.

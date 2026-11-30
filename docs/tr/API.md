@@ -8,7 +8,7 @@ Bu belge stack repolarının bağımlı olduğu **genel API**'yi anlatır. Burad
 
 ## İçindekiler
 
-1. [İçe aktarma özeti](#1-içe-aktarma-özeti)
+1. [İçe aktarma özeti](#1-ice-aktarma-ozeti)
 2. [Araçlar: `@tool`](#2-araçlar-tool)
 3. [`Stack` sınıfı](#3-stack-sınıfı)
 4. [Plugin yükleyici](#4-plugin-yükleyici)
@@ -24,6 +24,8 @@ Bu belge stack repolarının bağımlı olduğu **genel API**'yi anlatır. Burad
 14. [Tasarım kararları (sözleşmede belirsiz kalan yerler)](#14-tasarım-kararları)
 
 ---
+
+<a id="1-ice-aktarma-ozeti"></a>
 
 ## 1. İçe aktarma özeti
 
@@ -130,7 +132,7 @@ Yardımcılar: `get_stack()`, `set_default_stack(stack)`, `use_stack(stack)` (ba
   - hâlâ sürüyorsa `in_progress` (`outcome_unknown: true`);
   - anahtar başka araç/argümanla kullanıldıysa `idempotency_conflict`.
   - Onay önizlemesi veya reddedilen `confirm_id` anahtarı tüketmez; başarılı bir çağrının tekrarı yeni onay istemez (aynı işlem yeniden yapılmaz).
-  - `read` araçlarda anahtar yok sayılır. Kayıt bellektedir (en çok 1000 anahtar, süreç yeniden başlarsa silinir).
+  - `read` araçlarda anahtar yok sayılır. Kayıt bellektedir (en çok 1000 anahtar, süreç yeniden başlayana kadar tutulur).
 
 ### Onay kuralları (`ConfirmStore`)
 
@@ -244,7 +246,7 @@ emit(event: str, data=None) -> dict   # {"id", "event", "ts", "stack", "data"}
 | `parse_webhooks_out(value) -> list[WebhookTarget]` | Gizli anahtarsız hedef `ValueError`. `WebhookTarget.safe_url()` yalnız şema+host+port gösterir. |
 | `webhooks_out_from_env(environ=None) -> list[WebhookTarget]` | `WEBHOOKS_OUT` + parçalı biçim (aşağıda). `BridgeConfig.from_env()` bunu kullanır. |
 
-**Parçalı biçim (Komuta için).** Komuta ortam değerlerini birleştirmez (interpolasyon yok) ve sırları ayrı `valueFrom.secret` ile verir; bu yüzden `url|secret` tek bir değişkende üretilemez. Bunun yerine:
+**Parçalı biçim (Komuta için).** Komuta'da her ortam değeri kendi kaynağından gelir ve sırlar ayrı `valueFrom.secret` ile verilir; URL'yi ve secret'ı iki ayrı değişkenle verin:
 
 ```
 WEBHOOKS_OUT_URL=https://n8n.example/webhook/stack      WEBHOOKS_OUT_SECRET=<secret>
@@ -264,7 +266,7 @@ parse_bridges("mt5=http://mt5-trader:8080|<token>,me=local") -> list[Bridge]
 bridges_from_env(environ=None) -> list[Bridge]
 ```
 
-**Parçalı biçim (Komuta için).** `valueFrom.service` yalnız URL/host verir, token ayrı bir secret'tır ve Komuta değerleri birleştirmez; bu yüzden `BRIDGES="ad=url|token"` manifestten üretilemez. Kit bu yüzden şunu da okur:
+**Parçalı biçim (Komuta için).** Komuta'da `valueFrom.service` URL/host'u verir, token ayrı bir secret olarak gelir; her değer ayrı değişkendedir. Kit `BRIDGES="ad=url|token"` yanında bu parçalı biçimi de okur:
 
 ```
 BRIDGE_<AD>_URL=http://mt5-trader:8080     BRIDGE_<AD>_TOKEN=<token>
@@ -446,10 +448,10 @@ python -m stack_kit new-plugin AD [--plugins-dir D]
 
 Sözleşmenin (tasarım belgesi §7) açık bıraktığı yerlerde en güvenli ve en basit yorum seçildi:
 
-1. **Manifest korumalıdır.** §7'deki cümle çelişkili; parantez içindeki açıklama ("manifest de korumalı; yalnız `/health` açık") uygulandı.
+1. **Manifest korumalıdır.** §7 için parantez içindeki açıklama ("manifest de korumalı; yalnız `/health` açık") uygulandı.
 2. **HTTP durum kodları** gövdeye ek olarak anlamlıdır (tablo §11). Gövde her zaman `{ok, ...}` biçimindedir; istemciler gövdeye bakmalıdır. `needs_confirmation` 200 döner.
 3. **Başarısız onay denemesi `confirm_id`'yi yakar.** Tahmin/deneme saldırılarını ve yanlış argümanla yeniden kullanımı engeller.
-4. **MCP'de `needs_confirmation`** `isError: false` + "NOT executed" ile başlayan metin olarak döner; ikinci çağrının nasıl yapılacağı metinde yazar. MCP'de `confirmed` kısayolu yoktur; ek argüman şemada olmadığı için reddedilir.
+4. **MCP'de `needs_confirmation`** `isError: false` + "NOT executed" ile başlayan metin olarak döner; ikinci çağrının nasıl yapılacağı metinde yazar. `confirmed` kısayolu yalnız HTTP içindir; MCP'de ek argüman şemada olmadığı için reddedilir.
 5. **MCP durumsuzdur:** yalnız JSON yanıt, oturum kimliği yok, SSE yok; `GET /mcp` ve `DELETE /mcp` 405. Desteklenen sürümler `2025-11-25`, `2025-06-18`, `2025-03-26`, `2024-11-05`; istenen sürüm desteklenmiyorsa en yenisi önerilir. Geçersiz `MCP-Protocol-Version` başlığı 400. Toplu istek (batch) desteklenir (görev tanımı gereği; 2025-06-18 belirtimi batch'i kaldırmış olsa da eski istemciler için zararsız). Bilinmeyen araç JSON-RPC `-32602`, araç hatası `isError: true`.
 6. **Manifest ek alanları:** `commands` öğeleri `{name, help}` nesneleridir; ayrıca `hooks` ve `plugin_errors` alanları eklenmiştir (ek alanlar sözleşmeyi bozmaz).
 7. **Hook ek kimlik yolları:** stack→stack için `X-Stack-Signature`, TradingView için yalnız açıkça istenen hook'larda `body_secret_field`. Sorgu dizesinde token **kabul edilmez** (log'lara sızar).
@@ -459,8 +461,8 @@ Sözleşmenin (tasarım belgesi §7) açık bıraktığı yerlerde en güvenli v
 11. **Telegram `/id` ve `/start`** izin listesinde olmayan sohbetlere de yanıt verir (yalnız sohbetin kendi kimliğini söyler); diğer her şey sessizce yok sayılır.
 12. **`Bridges.call`** imzası `confirm_id=` / `confirmed=`; ağ hataları istisna değil sonuçtur, böylece AI döngüleri tek tip ele alır. Ad çakışması yapılandırma hatası olduğundan istisnadır.
 13. **Kuyruk doluysa yeni olay düşürülür** (eski olaylar korunur); sayaçla izlenir.
-14. **Parçalı ortam değişkenleri** (`BRIDGE_<AD>_URL/_TOKEN`, `WEBHOOKS_OUT_URL/_SECRET[_N]`) Komuta'da interpolasyon olmadığı için eklendi (sözleşme eki). Çakışmada parçalı biçim kazanır; yarım tanım (URL var, token/secret yok) sessizce atlanmaz, açılışta hata verir.
-15. **Zaman aşımı sonucu belirsizdir** (`outcome_unknown: true`); para hareketi yapan araçlar için `idempotency_key` (10 dk) eklendi. Gövdede üst düzey alan olduğu için mevcut istemciler etkilenmez. MCP'de henüz yoktur.
+14. **Parçalı ortam değişkenleri** (`BRIDGE_<AD>_URL/_TOKEN`, `WEBHOOKS_OUT_URL/_SECRET[_N]`) Komuta'da her değer kendi kaynağından geldiği için eklendi (sözleşme eki). Çakışmada parçalı biçim kazanır; yarım tanım (URL var, token/secret yok) açılışı durdurur, böylece erkenden yakalanır.
+15. **Zaman aşımı sonucu belirsizdir** (`outcome_unknown: true`); para hareketi yapan araçlar için `idempotency_key` (10 dk) eklendi. Gövdede üst düzey alan olduğu için mevcut istemciler etkilenmez. HTTP'de (`/bridge/call`) ve `Bridges.call` içinde kullanılır.
 16. **Telegram onayı kullanıcıya bağlıdır** ve `edited_message` komut çalıştırmaz.
 17. **Hook `X-Timestamp`** isteğe bağlıdır; v1 biçimi geçerli kalır. Zaman damgalı imza başlık silinerek v1 imzasına dönüştürülemez (imzalanan metin farklıdır), bu yüzden geri dönüş güvenlidir.
 18. **Sonsuz/NaN sayılar** araç argümanlarında reddedilir (JSON yanıtlarını bozar ve onay özetinde belirsizlik yaratır).

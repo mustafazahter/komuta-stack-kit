@@ -7,14 +7,15 @@
 **Her projeyi ortak bir Komuta stack'ine uyduran geliştirici kiti.**
 Bir Python fonksiyonu yaz, `@tool` de: projenin işlevi HTTP köprüsünde, MCP sunucusunda ve diğer stack'lerde çağrılabilir bir araç olsun. Projen hangi alanda olursa olsun aynı küçük çekirdek yeter.
 
+[![Komuta Stack](https://img.shields.io/badge/Komuta-Stack-0A7EA4)](https://komuta.io/tr/docs/stacks/stacks)
 [![Python 3.12](https://img.shields.io/badge/python-3.12-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
 [![MCP](https://img.shields.io/badge/MCP-Streamable%20HTTP-6E56CF)](docs/tr/PROTOCOL.md#post-mcp--mcp-streamable-http-json-rpc-20)
-[![Protocol](https://img.shields.io/badge/bridge%20protocol-v1-0A7EA4)](docs/tr/PROTOCOL.md)
+[![Bridge protocol v1](https://img.shields.io/badge/bridge%20protocol-v1-0A7EA4)](docs/tr/PROTOCOL.md)
 [![Tests](https://img.shields.io/badge/tests-pytest-success)](tests/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
-[English](README.md) · [API](docs/tr/API.md) · [Protokol](docs/tr/PROTOCOL.md) · [Güvenlik](docs/tr/SECURITY.md) · [Tarifler](docs/tr/RECIPES.md)
+[English](README.md) · Türkçe · [API](docs/tr/API.md) · [Protokol](docs/tr/PROTOCOL.md) · [Güvenlik](docs/tr/SECURITY.md) · [Tarifler](docs/tr/RECIPES.md)
 
 </div>
 
@@ -28,12 +29,15 @@ Bir Python fonksiyonu yaz, `@tool` de: projenin işlevi HTTP köprüsünde, MCP 
 - [Tek dosyayla ilk aracını yaz](#tek-dosyayla-ilk-aracını-yaz)
 - [Mevcut projeyi stack'e çevir](#mevcut-projeyi-stacke-çevir)
 - [Plugin yaz (fork'la, `plugins/`'e koy)](#plugin-yaz)
-- [Onay akışı: geri alınamaz iş asla tek tıkla değil](#onay-akışı)
+- [Onay akışı: geri alınamaz iş onayla çalışır](#onay-akışı)
 - [Stack'leri birbirine bağla](#stackleri-birbirine-bağla)
 - [Köprü kapısı](#köprü-kapısı)
 - [CLI](#cli)
 - [Ayarlar](#ayarlar)
-- [İsteğe bağlı modüller](#isteğe-bağlı-modüller)
+- [İsteğe bağlı modüller](#istege-bagli-moduller)
+  - [Olaylar ve webhook](#olaylar-ve-webhook)
+  - [Kanal modülü](#kanal-modülü-sohbet-kanalı-gerektiren-stackler-için)
+  - [Yönetim paneli (`stack_ui`)](#yönetim-paneli-stack_ui)
 - [Stack reposuna ekleme (vendor)](#stack-reposuna-ekleme-vendor)
 - [Geliştirici beceri paketi (Claude Code)](#geliştirici-beceri-paketi-claude-code)
 - [Test](#test)
@@ -42,7 +46,7 @@ Bir Python fonksiyonu yaz, `@tool` de: projenin işlevi HTTP köprüsünde, MCP 
 
 ## Ne işe yarar?
 
-Kitin amacı bir **şema** sunmaktır: projeyi analiz edip ortak bir stack biçimine uydurmak. Kanal, bot ya da bildirim gibi şeyler her projede olmaz; çekirdekte yalnız her projeye uyan parçalar vardır.
+Kitin amacı bir **şema** sunmaktır: projeyi analiz edip ortak bir stack biçimine uydurmak. Çekirdekte her projeye uyan parçalar vardır; kanal, bot ve bildirim gibi parçalar onları kullanan projeler için isteğe bağlı modül olarak gelir.
 
 | Çekirdek | Kısaca |
 |---|---|
@@ -55,7 +59,7 @@ Kitin amacı bir **şema** sunmaktır: projeyi analiz edip ortak bir stack biçi
 | **Köprü kapısı** | `/bridge`, `/mcp`, `/hook` ayrı ayrı açılıp kapanır; kapalı yüzey 404 döner. |
 | **CLI** | `python -m stack_kit tools \| call \| doctor \| new-plugin \| gate`: `doctor` sır sızdırmaz. |
 
-Bağımlılıklar yalnız **fastapi, uvicorn, httpx, pydantic>=2**. Yönetim paneli isteğe bağlıdır: ayrı paket **komuta-stack-ui** (`stack_ui`). Olay/webhook ve sohbet kanalı gibi her projede gerekmeyen parçalar [isteğe bağlı modüller](#isteğe-bağlı-modüller) altındadır.
+Bağımlılıklar yalnız **fastapi, uvicorn, httpx, pydantic>=2**. Yönetim paneli isteğe bağlıdır: ayrı paket [**komuta-stack-ui**](#yönetim-paneli-stack_ui) (`stack_ui`). Olay/webhook ve sohbet kanalı gibi belirli ihtiyaçlara yönelik parçalar [isteğe bağlı modüller](#istege-bagli-moduller) altındadır.
 
 ## Mimari
 
@@ -158,7 +162,7 @@ Kitin asıl işi, projeyi olduğu gibi bırakıp ona ortak bir yüz vermektir: i
 
 - **Dönüştürücü:** `komuta-stack-spec` reposundaki `convert-project-to-stack` becerisi projeyi analiz edip bu adımları sırayla yürütür; `new-stack-from-template` şablondan sıfırdan başlatır.
 - **Örnek:** kit ile yazılmış, km-ai'ye köprüyle bağlanan küçük bir stack (`km-ai` reposunda `examples/ornek-stack/`).
-- Projeye hangi alandan olursa olsun yalnız çekirdek gerekir; kanal ve webhook gibi parçaları ihtiyacı olan ekler.
+- Projenin alanı ne olursa olsun çekirdek yeterlidir; kanal ya da webhook gereken proje bunları üstüne ekler.
 
 ## Plugin yaz
 
@@ -193,14 +197,14 @@ sequenceDiagram
 
 - `confirm_id` araç adı + argüman özetine bağlıdır: argüman değişirse reddedilir. Süresi dolmuş, kullanılmış ya da yanlış denenmiş kimlik reddedilir.
 - HTTP'de yetkili otomasyon `"confirmed": true` ile tek adımda çalıştırabilir; `scope` değeri `trade`/`admin` olan onaylı araçlarda bu kısayol varsayılan **kapalıdır** (iki adım zorunlu); yalnız `BRIDGE_ALLOW_ONESTEP_CONFIRM=1` ile açılır. `read` kapsamlı onaylı araçlarda eskisi gibi çalışır. `BRIDGE_REQUIRE_CONFIRM_ROUNDTRIP=true` bu kısayolu kapatır.
-- **MCP'de kısayol yoktur**; AI her zaman iki adım yapmak zorundadır.
+- **MCP'de her zaman iki adım vardır**: AI önce önizleme adımını, sonra onay adımını yapmak zorundadır.
 - İsteğe bağlı kanal modülünde `ctx.run_tool(...)` önizlemeyi kullanıcıya gösterip onay ister.
 
 ## Stack'leri birbirine bağla
 
 ```bash
 BRIDGES='siparis=http://siparis-stack:8080|<siparis token>,ai=local'
-# Komuta'da (env interpolasyonu yok) parçalı biçim; BRIDGES ile birleşir, aynı adda bu kazanır:
+# Komuta'da parçalı biçimi kullan (her değer ayrı değişkende); BRIDGES ile birleşir, aynı adda bu kazanır:
 BRIDGE_SIPARIS_URL=http://siparis-stack:8080
 BRIDGE_SIPARIS_TOKEN=<siparis token>
 ```
@@ -253,9 +257,11 @@ Tam tablo: [API.md §13](docs/tr/API.md#13-ortam-değişkenleri). Çekirdeğin e
 
 `run()` açılışta `.env` dosyasını (varsa) okur; ortamda olan değer kazanır. Örnek: [.env.example](.env.example).
 
+<a id="istege-bagli-moduller"></a>
+
 ## İsteğe bağlı modüller
 
-Aşağıdakiler çekirdeğin parçası değildir; her projede gerekmez. Kit bunları hazır bir şema olarak taşır, ihtiyacı olan stack'e eklenir.
+Bu modüller çekirdeğin yanında durur: kit bunları hazır bir şema olarak taşır, ihtiyacı olan stack'e eklenir.
 
 ### Olaylar ve webhook
 
@@ -295,16 +301,30 @@ get_stack().on_shutdown(bot.aclose)
 
 `ALLOWED_CHAT_IDS` boşsa bot yalnız `/id` ve `/start`'a yanıt verir: chat kimliğini öğren, ekle. Ağ kopması, 409 ve 429 durumlarında bekleyip devam eder; token hiçbir log'a yazılmaz. Komutlar `stack.commands` kayıt defterindedir; kanal-bağımsız çalıştırıcı için km-ai'deki `ai_bot/commands.py` bir örnektir.
 
+### Yönetim paneli (`stack_ui`)
+
+Stack tarayıcıdan yönetilecekse ayrı paket **komuta-stack-ui** (`stack_ui`) eklenir: giriş (Komuta kimliği veya parola), ayarlar, yalnız-yazılır sırlar ve köprü kapısı (`/bridge`, `/mcp`, `/hook` aç/kapat, token). Çekirdek ondan bağımsızdır; panel kullanmayan stack'in kodu olduğu gibi kalır.
+
+```python
+from stack_kit import create_app
+from stack_ui import mount_ui
+
+app = create_app(stack)
+mount_ui(app, stack, title="My stack", static_dir="ui", default_auth="password")
+```
+
+Kurulum, çalışan örnek ve kimlik modları: [komuta-stack-ui](https://github.com/mustafazahter/komuta-stack-ui/blob/main/README.tr.md).
+
 ## Stack reposuna ekleme (vendor)
 
-Komuta build'i yalnız stack reposunun içeriğini görür; bu yüzden kit her stack'e kopyalanır:
+Komuta build'i stack reposunun içeriğinden yapılır; bu yüzden kit her stack'e kopyalanır:
 
 ```bash
 scripts/sync-kit.sh ../siparis-stack            # ../siparis-stack/stack_kit/ güncellenir
 scripts/sync-kit.sh ../siparis-stack --skills   # + skills-shared/* → ../siparis-stack/.claude/skills/
 ```
 
-Vendor edilen klasörde `VENDORED.txt` bulunur; orada değişiklik yapma, kit'i değiştirip yeniden kopyala.
+Vendor edilen klasörde `VENDORED.txt` bulunur; değişikliği kit'te yap ve yeniden kopyala.
 
 ## Geliştirici beceri paketi (Claude Code)
 
@@ -329,12 +349,12 @@ Token verilmezse her açılışta yenisi üretilir ve log'a bir kez yazılır. K
 
 <details><summary><b>AI (MCP) benim yerime işlem açabilir mi?</b></summary>
 
-`confirm=True` araçlarda hayır: MCP'de ilk çağrı yalnız önizleme döner; çalıştırmak için tek kullanımlık `_confirm_id` ile ikinci bir çağrı gerekir ve bu kimlik argümanlara bağlıdır. İstemcinin bu adımı senin onayınla yapması beklenir.
+`confirm=True` araçlarda senin onayını bekler: MCP'de ilk çağrı önizleme döner; çalıştırmak için tek kullanımlık `_confirm_id` ile ikinci bir çağrı gerekir ve bu kimlik argümanlara bağlıdır. İstemcinin bu adımı senin onayınla yapması beklenir.
 </details>
 
 <details><summary><b>Projemin Telegram ya da başka bir kanalla işi yok, kit gene uyar mı?</b></summary>
 
-Evet. Çekirdek (araç kaydı, plugin, köprü, MCP, onay akışı) kanaldan bağımsızdır; kanal ve webhook [isteğe bağlı modüllerdir](#isteğe-bağlı-modüller), kullanmazsan koda girmez ve ayar istemez.
+Evet. Çekirdek (araç kaydı, plugin, köprü, MCP, onay akışı) kanaldan bağımsızdır; kanal ve webhook [isteğe bağlı modüllerdir](#istege-bagli-moduller), kullanmazsan koda girmez ve ayar istemez.
 </details>
 
 <details><summary><b>Senkron fonksiyon yazabilir miyim?</b></summary>
@@ -349,15 +369,15 @@ Uygulama açılır, diğer plugin'ler çalışır. Hata log'a ve `GET /bridge/ma
 
 <details><summary><b>Neden <code>BRIDGE_SIPARIS_URL</code> + <code>BRIDGE_SIPARIS_TOKEN</code> gibi parçalı değişkenler var?</b></summary>
 
-Komuta ortam değerlerini birleştirmez: servis adresi `valueFrom.service`'ten, token `valueFrom.secret`'tan gelir. `ad=url|token` tek değişkende üretilemediği için kit iki parçayı kendisi birleştirir.
+Komuta'da her ortam değeri kendi kaynağından gelir: servis adresi `valueFrom.service`'ten, token `valueFrom.secret`'tan. Kit iki parçayı `ad=url|token` biçiminde kendisi birleştirir.
 </details>
 
 <details><summary><b>Birden fazla replika çalıştırabilir miyim?</b></summary>
 
-Onay kimlikleri ve olay tamponu bellektedir, replikalar arasında paylaşılmaz. Onay akışı kullanan stack'leri tek replika çalıştır.
+Onay kimlikleri ve olay tamponu her replikanın kendi belleğindedir; onay akışı kullanan stack'leri tek replika çalıştır.
 </details>
 
-<details><summary><b>Gövdeye gizli alan koyan bir webhook kaynağı başlık gönderemiyorsa nasıl doğrulanıyor?</b></summary>
+<details><summary><b>Gizli anahtarı gövdede gönderen bir webhook kaynağı nasıl doğrulanıyor?</b></summary>
 
 Hook'u `@hook("tv", body_secret_field="secret")` ile aç; gövdedeki `secret` alanı `HOOK_SECRET` ile sabit zamanlı karşılaştırılır ve işleyiciden önce silinir. Ayrıntı: [Tarifler §2](docs/tr/RECIPES.md#2-tradingview-alarmını-almak) (isteğe bağlı webhook modülü).
 </details>

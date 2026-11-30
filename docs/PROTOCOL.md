@@ -31,7 +31,7 @@ U=http://127.0.0.1:18765
 | `PLUGINS_DIR` | no (`plugins`) | Plugin folder. |
 | `HTTP_HOST`, `HTTP_PORT` | no (`0.0.0.0`, `8080`) | Listen address. |
 
-**Why the split form?** Komuta does not merge environment values (no interpolation); `valueFrom.service` gives only a URL/host, `valueFrom.secret` gives only a secret. A combined value such as `name=url|token` cannot be produced from the manifest; the kit merges the two parts itself (no entrypoint script needed). Example `komuta.yaml` fragment (same format as stack-spec `examples/iki-stack-kopru.yaml`; the full manifest and validation rules are there):
+**Why the split form?** On Komuta each environment value comes from its own source: `valueFrom.service` gives the URL/host, `valueFrom.secret` gives the secret. The kit merges the two parts into `name=url|token` itself (no entrypoint script needed). Example `komuta.yaml` fragment (same format as stack-spec `examples/iki-stack-kopru.yaml`; the full manifest and validation rules are there):
 
 ```yaml
 env:
@@ -115,7 +115,7 @@ Response shapes:
 
 #### Timeout and `idempotency_key`
 
-- If a tool exceeds its time limit: `504` + `{"ok": false, "error": {"code": "timeout", "message": "...outcome is unknown...", "outcome_unknown": true}}`. The operation **may have happened** (synchronous tools can finish in the background). Do not retry blindly without checking the state.
+- If a tool exceeds its time limit: `504` + `{"ok": false, "error": {"code": "timeout", "message": "...outcome is unknown...", "outcome_unknown": true}}`. The operation **may have happened** (synchronous tools can finish in the background). Check the state before you retry.
 - For `trade`/`admin` tools send a top-level `idempotency_key` (1–200 characters). If the same key + the same tool + the same arguments arrive again within 10 min, the tool does not run again:
   - finished → the previous response + `"idempotent_replay": true` (same HTTP code);
   - still running → `409 in_progress` (`outcome_unknown: true`);
@@ -191,7 +191,7 @@ curl -s -X POST $U/hook/ping -H "X-Timestamp: $TS" -H "X-Signature: sha256=$SIG"
 - Methods: `initialize`, `notifications/initialized` (→ 202, no body), `ping`, `tools/list`, `tools/call`. Batch requests (arrays) are supported; an array made only of notifications → 202.
 - Version: if the client's `protocolVersion` is supported it is returned as is (`2025-11-25`, `2025-06-18`, `2025-03-26`, `2024-11-05`), otherwise `2025-11-25`. If the `MCP-Protocol-Version` header carries an unsupported value → 400.
 - Tool name: `.` → `_` (`hello.greet` → `hello_greet`), `^[a-zA-Z0-9_-]{1,64}$`.
-- `confirm=True` tools are **always two steps**: the first call returns the text "CONFIRMATION REQUIRED - the tool was NOT executed" and a `_confirm_id`; the second call has the same arguments + `"_confirm_id"`. There is no `confirmed` shortcut over MCP.
+- `confirm=True` tools are **always two steps**: the first call returns the text "CONFIRMATION REQUIRED - the tool was NOT executed" and a `_confirm_id`; the second call has the same arguments + `"_confirm_id"`. The `confirmed` shortcut is HTTP-only; over MCP the second call is always required.
 - Error codes: `-32700` parse, `-32600` invalid request, `-32601` method not found, `-32602` invalid params / unknown tool, `-32603` internal error. Tool errors come back as `result.isError: true`.
 
 ```bash

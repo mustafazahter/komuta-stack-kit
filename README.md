@@ -7,14 +7,15 @@
 **The developer kit that fits any project into a common Komuta stack.**
 Write a Python function, add `@tool`: the project's capability becomes a tool callable over an HTTP bridge, an MCP server and from other stacks. Whatever field your project is in, the same small core is enough.
 
+[![Komuta Stack](https://img.shields.io/badge/Komuta-Stack-0A7EA4)](https://komuta.io/docs/stacks/stacks)
 [![Python 3.12](https://img.shields.io/badge/python-3.12-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
 [![MCP](https://img.shields.io/badge/MCP-Streamable%20HTTP-6E56CF)](docs/PROTOCOL.md#post-mcp--mcp-streamable-http-json-rpc-20)
-[![Protocol](https://img.shields.io/badge/bridge%20protocol-v1-0A7EA4)](docs/PROTOCOL.md)
+[![Bridge protocol v1](https://img.shields.io/badge/bridge%20protocol-v1-0A7EA4)](docs/PROTOCOL.md)
 [![Tests](https://img.shields.io/badge/tests-pytest-success)](tests/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
-[Türkçe](README.tr.md) · [API](docs/API.md) · [Protocol](docs/PROTOCOL.md) · [Security](docs/SECURITY.md) · [Recipes](docs/RECIPES.md)
+English · [Türkçe](README.tr.md) · [API](docs/API.md) · [Protocol](docs/PROTOCOL.md) · [Security](docs/SECURITY.md) · [Recipes](docs/RECIPES.md)
 
 </div>
 
@@ -28,12 +29,15 @@ Write a Python function, add `@tool`: the project's capability becomes a tool ca
 - [Write your first tool in one file](#write-your-first-tool-in-one-file)
 - [Turn an existing project into a stack](#turn-an-existing-project-into-a-stack)
 - [Write a plugin](#write-a-plugin)
-- [Confirmation flow: nothing irreversible runs on one click](#confirmation-flow)
+- [Confirmation flow: irreversible work waits for approval](#confirmation-flow)
 - [Connect stacks to each other](#connect-stacks-to-each-other)
 - [Bridge gate](#bridge-gate)
 - [CLI](#cli)
 - [Settings](#settings)
 - [Optional modules](#optional-modules)
+  - [Events and webhooks](#events-and-webhooks)
+  - [Channel module](#channel-module-for-stacks-that-need-a-chat-channel)
+  - [Admin panel (`stack_ui`)](#admin-panel-stack_ui)
 - [Add it to a stack repo (vendor)](#add-it-to-a-stack-repo-vendor)
 - [Developer skill pack (Claude Code)](#developer-skill-pack-claude-code)
 - [Tests](#tests)
@@ -42,7 +46,7 @@ Write a Python function, add `@tool`: the project's capability becomes a tool ca
 
 ## What it does
 
-The kit's goal is to offer a **schema**: analyse a project and fit it into a common stack shape. Channels, bots or notifications do not exist in every project, so the core holds only what suits every project.
+The kit's goal is to offer a **schema**: analyse a project and fit it into a common stack shape. The core holds what suits every project; channels, bots and notifications come as optional modules for the projects that use them.
 
 | Core | In short |
 |---|---|
@@ -55,7 +59,7 @@ The kit's goal is to offer a **schema**: analyse a project and fit it into a com
 | **Bridge gate** | `/bridge`, `/mcp`, `/hook` switch on and off separately; a closed surface answers 404. |
 | **CLI** | `python -m stack_kit tools \| call \| doctor \| new-plugin \| gate`: `doctor` never prints secrets. |
 
-Dependencies are only **fastapi, uvicorn, httpx, pydantic>=2**. The admin panel is optional: a separate package, **komuta-stack-ui** (`stack_ui`). Parts that not every project needs, such as events/webhooks and a chat channel, live under [optional modules](#optional-modules).
+Dependencies are only **fastapi, uvicorn, httpx, pydantic>=2**. The admin panel is optional: a separate package, [**komuta-stack-ui**](#admin-panel-stack_ui) (`stack_ui`). Parts for specific needs, such as events/webhooks and a chat channel, live under [optional modules](#optional-modules).
 
 ## Architecture
 
@@ -158,7 +162,7 @@ The kit's real job is to leave the project as it is and give it a common face: y
 
 - **Converter:** the `convert-project-to-stack` skill in the `komuta-stack-spec` repo analyses the project and runs these steps in order; `new-stack-from-template` starts from scratch.
 - **Example:** a small stack written with the kit and bridged into km-ai (`examples/ornek-stack/` in the `km-ai` repo).
-- Only the core is needed whatever the project's field is; channels and webhooks are added only by projects that need them.
+- Whatever the project's field, the core is enough; projects that need channels or webhooks add them on top.
 
 ## Write a plugin
 
@@ -193,14 +197,14 @@ sequenceDiagram
 
 - `confirm_id` is bound to the tool name plus an argument digest: changed arguments are refused. An expired, used or wrong id is refused.
 - Over HTTP a trusted automation can run it in one step with `"confirmed": true`; for confirmed tools with scope `trade`/`admin` this shortcut is **off** by default (two steps are mandatory) and opens only with `BRIDGE_ALLOW_ONESTEP_CONFIRM=1`. Confirmed tools with scope `read` work as before. `BRIDGE_REQUIRE_CONFIRM_ROUNDTRIP=true` switches the shortcut off.
-- **There is no shortcut over MCP**; the AI must always take two steps.
+- **Over MCP it is always two steps**: the AI must take the preview step first, then the confirmation step.
 - In the optional channel module `ctx.run_tool(...)` shows the preview to the user and asks for approval.
 
 ## Connect stacks to each other
 
 ```bash
 BRIDGES='orders=http://orders-stack:8080|<orders token>,ai=local'
-# On Komuta (no env interpolation) the split form; it merges with BRIDGES and wins on the same name:
+# On Komuta use the split form (one value per variable); it merges with BRIDGES and wins on the same name:
 BRIDGE_ORDERS_URL=http://orders-stack:8080
 BRIDGE_ORDERS_TOKEN=<orders token>
 ```
@@ -255,7 +259,7 @@ Settings of the optional modules (`HOOK_SECRET`, `WEBHOOKS_OUT*`, `TELEGRAM_BOT_
 
 ## Optional modules
 
-The following are not part of the core; not every project needs them. The kit carries them as ready-made schemas that a stack adds when it needs them.
+These modules sit next to the core: the kit carries them as ready-made schemas that a stack adds when it needs them.
 
 ### Events and webhooks
 
@@ -295,16 +299,30 @@ get_stack().on_shutdown(bot.aclose)
 
 With an empty `ALLOWED_CHAT_IDS` the bot only answers `/id` and `/start`: learn your chat id, add it. It waits and carries on after network drops, 409 and 429; the token is never written to any log. Commands live in the `stack.commands` registry; km-ai's `ai_bot/commands.py` is an example of a channel-independent runner.
 
+### Admin panel (`stack_ui`)
+
+If the stack is to be managed from a browser, add the separate package **komuta-stack-ui** (`stack_ui`): sign-in (Komuta identity or password), settings, write-only secrets and the bridge gate (`/bridge`, `/mcp`, `/hook` on/off, token). The core stays independent of it, so a stack without a panel keeps its code as it is.
+
+```python
+from stack_kit import create_app
+from stack_ui import mount_ui
+
+app = create_app(stack)
+mount_ui(app, stack, title="My stack", static_dir="ui", default_auth="password")
+```
+
+Install, a runnable example and auth modes: [komuta-stack-ui](https://github.com/mustafazahter/komuta-stack-ui).
+
 ## Add it to a stack repo (vendor)
 
-Komuta's build only sees the stack repo's contents, so the kit is copied into every stack:
+Komuta builds from the stack repo's contents, so the kit is copied into every stack:
 
 ```bash
 scripts/sync-kit.sh ../orders-stack            # updates ../orders-stack/stack_kit/
 scripts/sync-kit.sh ../orders-stack --skills   # + skills-shared/* → ../orders-stack/.claude/skills/
 ```
 
-The vendored folder holds `VENDORED.txt`; do not edit there, change the kit and copy again.
+The vendored folder holds `VENDORED.txt`; make changes in the kit and copy again.
 
 ## Developer skill pack (Claude Code)
 
@@ -329,7 +347,7 @@ Without a token a new one is generated at every start and written to the log onc
 
 <details><summary><b>Can the AI (MCP) open a transaction for me?</b></summary>
 
-Not for `confirm=True` tools: over MCP the first call only returns a preview; running it needs a second call with a single-use `_confirm_id`, which is bound to the arguments. The client is expected to take that step with your approval.
+For `confirm=True` tools it waits for your approval: over MCP the first call returns a preview; running it needs a second call with a single-use `_confirm_id`, which is bound to the arguments. The client is expected to take that step with your approval.
 </details>
 
 <details><summary><b>My project has nothing to do with Telegram or any other channel, does the kit still fit?</b></summary>
@@ -349,15 +367,15 @@ The app starts, the other plugins work. The error goes to the log and to the `pl
 
 <details><summary><b>Why split variables like <code>BRIDGE_ORDERS_URL</code> + <code>BRIDGE_ORDERS_TOKEN</code>?</b></summary>
 
-Komuta does not merge environment values: the service address comes from `valueFrom.service`, the token from `valueFrom.secret`. Since `name=url|token` cannot be produced in one variable, the kit merges the two parts itself.
+On Komuta each environment value comes from its own source: the service address from `valueFrom.service`, the token from `valueFrom.secret`. The kit merges the two parts into `name=url|token` itself.
 </details>
 
 <details><summary><b>Can I run more than one replica?</b></summary>
 
-Confirmation ids and the event buffer live in memory and are not shared between replicas. Run stacks that use the confirmation flow as a single replica.
+Confirmation ids and the event buffer live in each replica's own memory, so run stacks that use the confirmation flow as a single replica.
 </details>
 
-<details><summary><b>A webhook source that cannot send headers: how is it verified?</b></summary>
+<details><summary><b>A webhook source that sends its secret in the body: how is it verified?</b></summary>
 
 Open the hook with `@hook("tv", body_secret_field="secret")`; the `secret` field in the body is compared with `HOOK_SECRET` in constant time and removed before the handler runs. Details: [Recipes §2](docs/RECIPES.md#2-receive-a-tradingview-alert) (optional webhook module).
 </details>
